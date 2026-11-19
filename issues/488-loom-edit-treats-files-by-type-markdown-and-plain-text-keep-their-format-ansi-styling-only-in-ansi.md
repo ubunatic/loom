@@ -143,3 +143,7 @@ test run is possible here; the failed attempt still consumed the quota slot. Age
 bypass. Pending owner choice: run `make test-q1` on the host when asked, `/disable` the quota
 rule for this session, or restart taia with user namespaces allowed. Meanwhile the developer
 implements M1 with `go vet` only and reports the code as untested.
+
+Resolved 2026-11-19 18:22: the owner disabled `process quota-1` for this session. The session id is
+empty, so `harnez exec --quota-1` cannot see it (and its bwrap fails anyway); tests run directly
+with `make test` / targeted `go test`, no bypass flags. Full-suite runs stay rare: one per milestone.
