@@ -42,6 +42,7 @@ type Writer struct {
 	last      time.Time     // latest accepted event time; never moves backwards
 	emittedMs int64         // cumulative milliseconds already written
 	carry     []byte        // incomplete UTF-8 tail of the last Output, at most 3 bytes
+	carryAt   time.Time     // the time of the Output that held carry
 	exited    bool
 	closed    bool
 	err       error
@@ -97,23 +98,57 @@ func newWriter(out io.Writer, h Header, now func() time.Time) *Writer {
 // Output records the program output b at time t. Empty b records nothing.
 //
 // A UTF-8 sequence split across calls is joined: an incomplete sequence at the
-// end of b is held until the next Output. Exit and Close flush a held tail as
-// one event, where invalid bytes become U+FFFD.
+// end of b is held until the next Output, and it keeps the time t of the Output
+// that held it. Resize, Marker, Exit and Close flush a held tail first, as one
+// event at that time, where invalid bytes become U+FFFD. After Close or an
+// error, Output writes nothing and leaves the held tail as it is.
 func (w *Writer) Output(t time.Time, b []byte) {
 	if len(b) == 0 {
 		return
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if len(w.carry) > 0 {
-		b = append(w.carry, b...)
-		w.carry = nil
-	}
-	b, w.carry = splitIncompleteTail(b)
-	if len(b) == 0 {
+	if w.closed || w.err != nil {
 		return
 	}
-	w.emit(t, "o", string(b))
+	if len(w.carry) > 0 {
+		n, complete := finishTail(w.carry, b)
+		if !complete {
+			w.carry = append(w.carry, b...)
+			return
+		}
+		if n > 0 {
+			w.emit(w.carryAt, "o", string(append(w.carry, b[:n]...)))
+			b = b[n:]
+		} else {
+			w.emit(w.carryAt, "o", string(w.carry)) // b breaks the tail, so the tail is invalid alone
+		}
+		w.carry = nil
+	}
+	head, tail := splitIncompleteTail(b)
+	if len(head) > 0 {
+		w.emit(t, "o", string(head))
+	}
+	w.carry, w.carryAt = tail, t
+}
+
+// finishTail reports how the held tail resolves against b, the bytes that
+// follow it. When complete is false, b does not finish the tail yet. When it is
+// true, the first n bytes of b finish the tail as one valid rune, or n is 0 and
+// b breaks the tail, which then stands alone as invalid bytes.
+func finishTail(tail, b []byte) (n int, complete bool) {
+	var buf [utf8.UTFMax]byte
+	seq := append(buf[:0], tail...)
+	for i, c := range b {
+		seq = append(seq, c)
+		if utf8.FullRune(seq) {
+			if utf8.Valid(seq) {
+				return i + 1, true
+			}
+			return 0, true
+		}
+	}
+	return 0, false
 }
 
 // splitIncompleteTail splits b into the bytes to emit now and an incomplete
@@ -133,21 +168,23 @@ func splitIncompleteTail(b []byte) (head, tail []byte) {
 	return b, nil
 }
 
-// flushTail emits a held incomplete sequence as one event at time t. The caller
+// flushTail emits a held incomplete sequence as one event, at the time of the
+// Output that held it. It does nothing after Close or an error, and the caller
 // holds w.mu.
-func (w *Writer) flushTail(t time.Time) {
-	if len(w.carry) == 0 {
+func (w *Writer) flushTail() {
+	if len(w.carry) == 0 || w.closed || w.err != nil {
 		return
 	}
 	tail := w.carry
 	w.carry = nil
-	w.emit(t, "o", string(tail))
+	w.emit(w.carryAt, "o", string(tail))
 }
 
 // Resize records a terminal size change at time t.
 func (w *Writer) Resize(t time.Time, cols, rows int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.flushTail()
 	w.emit(t, "r", fmt.Sprintf("%dx%d", cols, rows))
 }
 
@@ -156,11 +193,12 @@ func (w *Writer) Resize(t time.Time, cols, rows int) {
 func (w *Writer) Marker(label string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.flushTail()
 	w.emit(w.now(), "m", label)
 }
 
-// Exit records the exit status of the child process at the current time.
-// Only the first call writes an event.
+// Exit records the exit status of the child process at the current time. It
+// reads the clock once. Only the first call writes an event.
 func (w *Writer) Exit(code int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -168,8 +206,9 @@ func (w *Writer) Exit(code int) {
 		return
 	}
 	w.exited = true
-	w.flushTail(w.now())
-	w.emit(w.now(), "x", strconv.Itoa(code))
+	t := w.now()
+	w.flushTail()
+	w.emit(t, "x", strconv.Itoa(code))
 }
 
 // Close stops recording: later events are dropped. A held UTF-8 tail is written
@@ -178,9 +217,7 @@ func (w *Writer) Exit(code int) {
 func (w *Writer) Close() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if !w.closed {
-		w.flushTail(w.now())
-	}
+	w.flushTail()
 	w.closed = true
 	return w.err
 }

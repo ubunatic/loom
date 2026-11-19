@@ -42,7 +42,7 @@ func (w *Writer) Err() error
 
 func (w *Writer) Exit(code int)
     Exit records the exit status of the child process at the current time.
-    Only the first call writes an event.
+    It reads the clock once. Only the first call writes an event.
 
 func (w *Writer) Marker(label string)
     Marker records a labelled marker at the current time. An empty label is
@@ -51,9 +51,11 @@ func (w *Writer) Marker(label string)
 func (w *Writer) Output(t time.Time, b []byte)
     Output records the program output b at time t. Empty b records nothing.
 
-    A UTF-8 sequence split across calls is joined: an incomplete sequence at the
-    end of b is held until the next Output. Exit and Close flush a held tail as
-    one event, where invalid bytes become U+FFFD.
+    A UTF-8 sequence split across calls is joined: an incomplete sequence at
+    the end of b is held until the next Output, and it keeps the time t of the
+    Output that held it. Resize, Marker, Exit and Close flush a held tail first,
+    as one event at that time, where invalid bytes become U+FFFD. After Close or
+    an error, Output writes nothing and leaves the held tail as it is.
 
 func (w *Writer) Resize(t time.Time, cols, rows int)
     Resize records a terminal size change at time t.

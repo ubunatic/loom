@@ -337,6 +337,122 @@ func TestUTF8TailFlushedByCloseAndExit(t *testing.T) {
 	}
 }
 
+// TestHeldTailKeepsOrderAndTime: a held tail keeps the time of the Output that
+// held it, and every event that follows it comes after the flushed tail.
+func TestHeldTailKeepsOrderAndTime(t *testing.T) {
+	tests := []struct {
+		name  string
+		steps func(w *Writer, c *fakeClock)
+		want  []string
+	}{
+		{
+			name: "emoji completed later is stamped with the first half",
+			steps: func(w *Writer, c *fakeClock) {
+				w.Output(c.at(time.Second), []byte("\xf0\x9f"))
+				w.Output(c.at(2*time.Second), []byte("\x98\x80"))
+				w.Marker("m") // the clock reads 2s
+			},
+			want: []string{`[1.000,"o","😀"]`, `[1.000,"m","m"]`},
+		},
+		{
+			name: "resize flushes the tail at its own time first",
+			steps: func(w *Writer, c *fakeClock) {
+				w.Output(c.at(500*time.Millisecond), []byte("a\xe2\x82"))
+				w.Resize(c.at(time.Second), 100, 30)
+			},
+			want: []string{`[0.500,"o","a"]`, `[0.000,"o","��"]`, `[0.500,"r","100x30"]`},
+		},
+		{
+			name: "marker flushes the tail at its own time first",
+			steps: func(w *Writer, c *fakeClock) {
+				w.Output(c.at(500*time.Millisecond), []byte("\xe2\x82"))
+				c.at(time.Second)
+				w.Marker("x")
+			},
+			want: []string{`[0.500,"o","��"]`, `[0.500,"m","x"]`},
+		},
+		{
+			name: "exit flushes the tail at its own time, then exits",
+			steps: func(w *Writer, c *fakeClock) {
+				w.Output(c.at(500*time.Millisecond), []byte("\xe2\x82"))
+				c.at(time.Second)
+				w.Exit(3)
+			},
+			want: []string{`[0.500,"o","��"]`, `[0.500,"x","3"]`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clk := newFakeClock()
+			var buf bytes.Buffer
+			w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
+			tt.steps(w, clk)
+			if got, want := buf.String(), lines(append([]string{hdrPlain}, tt.want...)...); got != want {
+				t.Errorf("output:\n got %q\nwant %q", got, want)
+			}
+		})
+	}
+}
+
+// TestExitReadsClockOnce: Exit reads the clock once, and the tail it flushes
+// keeps its own time.
+func TestExitReadsClockOnce(t *testing.T) {
+	clk := newFakeClock()
+	reads := 0
+	now := func() time.Time {
+		reads++
+		return clk.Now()
+	}
+	var buf bytes.Buffer
+	w := newWriter(&buf, Header{Cols: 80, Rows: 24}, now)
+	w.Output(clk.at(time.Second), []byte("\xf0")) // held from 1s
+	clk.at(2 * time.Second)
+	before := reads
+	w.Exit(0)
+	if n := reads - before; n != 1 {
+		t.Errorf("Exit read the clock %d times, want 1", n)
+	}
+	if got, want := buf.String(), lines(hdrPlain, `[1.000,"o","�"]`, `[1.000,"x","0"]`); got != want {
+		t.Errorf("output:\n got %q\nwant %q", got, want)
+	}
+}
+
+// okThenFail accepts its first ok writes and fails every write after them.
+type okThenFail struct {
+	ok    int
+	calls int
+	err   error
+}
+
+func (f *okThenFail) Write(p []byte) (int, error) {
+	f.calls++
+	if f.ok > 0 {
+		f.ok--
+		return len(p), nil
+	}
+	return 0, f.err
+}
+
+// TestOutputAfterErrorKeepsHeldTail: once a write fails, Output writes nothing
+// and leaves the held tail as it was.
+func TestOutputAfterErrorKeepsHeldTail(t *testing.T) {
+	clk := newFakeClock()
+	fw := &okThenFail{ok: 1, err: errors.New("disk full")} // the header succeeds
+	w := newWriter(fw, Header{Cols: 80, Rows: 24}, clk.Now)
+	w.Output(clk.at(0), []byte("a\xf0")) // "a" is written and fails; the lead byte is held
+	if w.Err() == nil {
+		t.Fatal("the failed write did not set Err")
+	}
+	calls := fw.calls
+	w.Output(clk.at(time.Second), []byte("\x9f\x98\x80"))
+	if fw.calls != calls {
+		t.Errorf("Output after an error made %d writes, want none", fw.calls-calls)
+	}
+	if got := string(w.carry); got != "\xf0" {
+		t.Errorf("held tail after an error = %q, want %q", got, "\xf0")
+	}
+}
+
 // TestRoundingAtHalfMillisecond pins round-half-up. Truncation would give 0 and 0.
 func TestRoundingAtHalfMillisecond(t *testing.T) {
 	clk := newFakeClock()
