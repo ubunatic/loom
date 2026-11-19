@@ -323,9 +323,10 @@ func TestRecordRunStartResize(t *testing.T) {
 	waitRun(t, errc)
 }
 
-// TestRecordFrameCarriesCursorMove: the first frame starts with a cursor move to
-// the pane's first row. The first move in the stream is the frame's own, so it
-// is checked against the first frame text, not against any earlier output.
+// TestRecordFrameCarriesCursorMove: the first frame text is written right after
+// the frame's own cursor move to the pane's first row, with at most a row erase
+// between them. An earlier move elsewhere in the stream does not count. In the
+// alternate-screen layout the frame comes after the enter sequence.
 func TestRecordFrameCarriesCursorMove(t *testing.T) {
 	for _, l := range layouts {
 		t.Run(l.name, func(t *testing.T) {
@@ -338,9 +339,19 @@ func TestRecordFrameCarriesCursorMove(t *testing.T) {
 			waitRun(t, errc)
 			p.Close()
 			out := rec.output()
-			move, text := strings.Index(out, l.frame), strings.Index(out, "cols 80")
-			if move < 0 || move > text {
-				t.Errorf("first frame text at %d is not preceded by %q", text, l.frame)
+			text := strings.Index(out, "cols 80")
+			if text < 0 {
+				t.Fatal("no frame text in the recording")
+			}
+			before := out[:text]
+			if !strings.HasSuffix(before, l.frame) && !strings.HasSuffix(before, l.frame+"\x1b[K") {
+				t.Errorf("frame text at %d is not written right after %q; the %d bytes before it end %q",
+					text, l.frame, len(before), before[max(0, len(before)-16):])
+			}
+			if l.mode == ScreenAlt {
+				if enter := strings.Index(out, "\x1b[?1049h"); enter < 0 || enter > text {
+					t.Errorf("alternate screen enter at %d does not come before the frame text at %d", enter, text)
+				}
 			}
 		})
 	}
@@ -379,19 +390,24 @@ func TestRecordModeToggles(t *testing.T) {
 }
 
 // TestRecordFirstEventIsResize: the first recorded event is the Resize that
-// SetRecorder sends, even when a write comes before Run.
+// SetRecorder sends, even when a write comes before Run. In the alternate-screen
+// layout the layout switch comes after it too.
 func TestRecordFirstEventIsResize(t *testing.T) {
-	rec := newMemRecorder()
-	p, master, _ := newRecordedPane(t, 80, 24, rec)
-	p.EnableMouseClicks() // a tty write after SetRecorder and before Run
-	errc := startRun(p, recordTestWidget{})
+	for _, l := range layouts {
+		t.Run(l.name, func(t *testing.T) {
+			rec := newMemRecorder()
+			p, master, _ := newRecordedPaneIn(t, 80, 24, rec, l.mode)
+			p.EnableMouseClicks() // a tty write after SetRecorder and before Run
+			errc := startRun(p, recordTestWidget{})
 
-	rec.await(t, "a frame", hasOutput("cols 80"))
-	sendKey(t, master, "q")
-	waitRun(t, errc)
-	evs := rec.snapshot()
-	if len(evs) == 0 || evs[0] != (recEvent{kind: "r", cols: 80, rows: 24}) {
-		t.Errorf("first event = %+v, want a Resize to 80x24", evs[:min(1, len(evs))])
+			rec.await(t, "a frame", hasOutput("cols 80"))
+			sendKey(t, master, "q")
+			waitRun(t, errc)
+			evs := rec.snapshot()
+			if len(evs) == 0 || evs[0] != (recEvent{kind: "r", cols: 80, rows: 24}) {
+				t.Errorf("first event = %+v, want a Resize to 80x24", evs[:min(1, len(evs))])
+			}
+		})
 	}
 }
 
@@ -538,10 +554,19 @@ func TestRecordReplaysToTheLastFrame(t *testing.T) {
 			sendKey(t, master, "q")
 			waitRun(t, errc)
 			// Replay before Close: close clears the inline rows and resets the
-			// terminal, which is not part of the last frame.
+			// terminal, which is not part of the last frame. The widget draws its
+			// text on the frame's first row and nothing else, so every other row
+			// of the replayed screen must be blank.
 			screen := replayCast(t, cast.String(), 100, 30)
-			if got := screen[l.row-1]; !strings.HasPrefix(got, "cols 100") {
-				t.Errorf("replayed row %d = %q, want the last frame's text %q", l.row, got, "cols 100")
+			want := make([]string, 30)
+			want[l.row-1] = "cols 100"
+			if len(screen) != len(want) {
+				t.Fatalf("replayed screen has %d rows, want %d", len(screen), len(want))
+			}
+			for i := range want {
+				if screen[i] != want[i] {
+					t.Errorf("replayed row %d = %q, want %q", i+1, screen[i], want[i])
+				}
 			}
 			p.Close()
 		})

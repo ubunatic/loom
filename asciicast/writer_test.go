@@ -380,6 +380,15 @@ func TestHeldTailKeepsOrderAndTime(t *testing.T) {
 			},
 			want: []string{`[0.500,"o","��"]`, `[0.500,"x","3"]`},
 		},
+		{
+			name: "close flushes the tail at its own time, not at the close time",
+			steps: func(w *Writer, c *fakeClock) {
+				w.Output(c.at(500*time.Millisecond), []byte("\xe2\x82"))
+				c.at(time.Second)
+				w.Close()
+			},
+			want: []string{`[0.500,"o","��"]`},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -450,6 +459,24 @@ func TestOutputAfterErrorKeepsHeldTail(t *testing.T) {
 	}
 	if got := string(w.carry); got != "\xf0" {
 		t.Errorf("held tail after an error = %q, want %q", got, "\xf0")
+	}
+}
+
+// TestOutputAfterCloseHoldsNothing: once Close has run, Output writes nothing and
+// holds no tail, so a partial sequence passed after Close is not kept.
+func TestOutputAfterCloseHoldsNothing(t *testing.T) {
+	clk := newFakeClock()
+	var buf bytes.Buffer
+	w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
+	w.Output(clk.at(0), []byte("a"))
+	w.Close()
+	before := buf.String()
+	w.Output(clk.at(time.Second), []byte("\xf0\x9f")) // a partial sequence
+	if got := buf.String(); got != before {
+		t.Errorf("Output after Close wrote %q", got[len(before):])
+	}
+	if len(w.carry) != 0 {
+		t.Errorf("held tail after Close = %q, want none", w.carry)
 	}
 }
 
