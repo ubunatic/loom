@@ -152,7 +152,27 @@ Write set: `asciicast/writer.go`, `asciicast/writer_test.go` (new).
 - `Writer` satisfies an interface shaped like `loom.Recorder`; a compile-time check goes in
   the M2 test.
 
+**M1 delivered (asciicast v3 writer):** commit `9c04fcb8`, `go test -race` ok. The host's diff
+review and the haiku:high reviewer (r487m1) both found the API scope clean and the error
+diffusion correct.
+
 ### M2 — Pane wiring
+**Pre-Work / Required Refinements (from the M1 review), done first in a separate commit:**
+1. **UTF-8 carry** (decision: carry, not just document). `Output` keeps an incomplete
+   trailing UTF-8 sequence (at most 3 bytes) and prepends it to the next `Output`. Invalid
+   bytes elsewhere still become U+FFFD. `Exit` and `Close` flush a pending tail as one `o`
+   event, which then holds U+FFFD. Test: a 4-byte emoji split 1+3 and 2+2 across two
+   `Output` calls gives one `o` line with the intact emoji; a dangling tail before `Close`
+   gives `"\ufffd"`.
+2. **Rounding mode pinned:** add test cases at 0.4999 ms (rounds to 0) and 0.5 ms (rounds
+   to 1), so truncation fails.
+3. **Event before construction:** an `Output` stamped before `NewWriter` must give
+   `[0.000,...]`. This pins the `w.last = w.start` clamp.
+4. **Drift tolerance:** tighten the drift test bound from 1 ms to 0.5 ms (the design
+   guarantee).
+5. `make test-q1` has no `-race`. The concurrency test only proves the lock under `-race`,
+   so the developer's quota run keeps `-race` for `./asciicast/` and the loom package.
+
 Write set:
 - `pane.go`: fields `recorder` and `termRows`;
 - `pane_record.go` (new): `Recorder`, `SetRecorder`, `p.write`, and the teeing writer;
