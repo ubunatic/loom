@@ -57,5 +57,127 @@ Open facts (canary before v3 is final):
   review at the end.
 - No terra or GPT models (owner, 2026-11-19).
 
+### Searcher/architect findings (s487, haiku:high, 2026-11-19)
+- About 35 direct `p.tty.WriteString` sites exist: `pane_run.go`, `pane_modes.go`,
+  `pane_screen.go`, `pane_suspend.go:216,227,248,289`, `pane_cursor.go:36,47` and
+  `pane_terminal.go:237`. Three more writes don't use `WriteString`:
+  - `countingWriter` at `pane_run.go:297`;
+  - `WriteOSC52` at `pane_run.go:111`;
+  - `terminal.Restore` at `pane_terminal.go:240`.
+- The ZWJ probe `measure.DetectZWJMode(p.tty, p.tty, …)` (`pane_run.go:179`) takes `*os.File`.
+- Queries that read a reply: `queryCursor` (`pane_terminal.go:132`), `queryCursorKeep`
+  (`pane_suspend.go:335`) and the ZWJ probe.
+- The writes in `New` (`pane_terminal.go:83-90`) happen before any Pane exists. They only
+  scroll and move the cursor, so playback doesn't need them.
+- Size hooks:
+  - `New` (`pane_terminal.go:44`);
+  - `refreshStartupSize` (`pane_screen.go:130`);
+  - `applyWinch` (`pane_screen.go:91`);
+  - `Resize` (`pane_screen.go:14`);
+  - after Suspend (`pane_suspend.go:269`).
+- `p.rows` is the pane height. The asciicast size is the full terminal size, so Pane needs
+  `termRows`.
+- Pane is configured through exported fields and `Set*` methods; there are no `With*`
+  options. A recorder is a runtime object, so it gets no spec entry.
+- The v3 header requires `term.cols` and `term.rows`. Event data for `r` is `"COLSxROWS"`
+  and for `x` a string. Readers ignore unknown codes. The spec recommends error diffusion
+  (Bresenham) so ms rounding does not drift.
+
+## Decision
+(host, 2026-11-19, low-risk and reversible)
+- **Choke point, Option B:** keep `p.tty *os.File` for `Fd`, `Read` and `Close`. Add an
+  unexported `p.write(s string)` that tees to the recorder (nil means passthrough) and then
+  writes to the tty. Rename every write site to it, and adapt `countingWriter`, `WriteOSC52`
+  and `terminal.Restore` to a writer that tees. Test literals `tty: slave` stay unchanged.
+- **ZWJ probe:** record it as-is ("every byte"); the player shows a brief flash. Do not
+  change `measure.DetectZWJMode` (exported, breaking). Pass a teeing writer only if that
+  needs no signature change; otherwise document the gap.
+- **Attach only before Run** in v1. `SetRecorder` while running is a no-op that the docs
+  describe. Mid-session attach would need a mode keyframe; that is a later ticket if asked.
+- **Writer is synchronous.** No goroutine and no queue: each event is written under a mutex
+  straight to the `io.Writer`. A slow writer slows the UI, and the docs say so; taia writes
+  to a local file. Reason: simplest correct design and no lost tail on a crash.
+- **Write errors are sticky** (`Err()`) and never panic. After an error the Writer drops
+  events.
+- **Clock:** `Output` and `Resize` take `t` from Pane, and `Marker` uses `time.Now`. Under
+  the mutex, an interval below 0 (concurrent goroutines) is clamped to 0.
+- **Suspend gap:** the output of a `Suspend` callback (child process) is not recorded.
+  Documented.
+- **Close order:** the caller calls `Pane.Close`, then `Writer.Exit(code)`, then
+  `Writer.Close`. Loom never imports `asciicast`.
+- **Add a small example**, `examples/record`. It also serves as the canary binary.
+
+### API (sent to taia)
+```go
+// package ubunatic.com/loom/asciicast
+type Header struct {
+    Cols, Rows     int       // required (v3 term.cols/rows)
+    Timestamp      time.Time // zero = omit
+    Command, Title string    // empty = omit
+}
+func NewWriter(w io.Writer, h Header) *Writer // writes the header line
+func (w *Writer) Output(t time.Time, b []byte)
+func (w *Writer) Resize(t time.Time, cols, rows int)
+func (w *Writer) Marker(label string)         // any goroutine
+func (w *Writer) Exit(code int)               // once
+func (w *Writer) Close() error                // idempotent; does not close w
+func (w *Writer) Err() error
+
+// package loom
+type Recorder interface {
+    Output(t time.Time, b []byte)
+    Resize(t time.Time, cols, rows int)
+}
+func (p *Pane) SetRecorder(r Recorder) // before Run; Pane emits an "r" at Run start only if the size changed since the header
+```
+
 ## 3. Implementation & Verification Plan
-Milestones are set after the searcher/architect pass (see below).
+
+### M1 — asciicast package
+Write set: `asciicast/writer.go`, `asciicast/writer_test.go` (new).
+- Header JSON: required `version` and `term`; optional fields omitted when zero.
+  `o`, `m`, `r` and `x` lines are `[interval, code, data]`. Intervals use ms precision with
+  error diffusion. Data is JSON-escaped with stdlib `encoding/json`.
+- Tests:
+  - exact header bytes, with and without the optional fields;
+  - each event's exact line;
+  - interval drift: 1000 events of 1.0004 ms sum to the real elapsed time within 1 ms;
+  - negative interval clamped to 0;
+  - empty marker label;
+  - `Exit` written once;
+  - `Close` idempotent; `Output` after `Close` is a no-op;
+  - invalid UTF-8 bytes still produce valid JSON (check with `json.Valid` on each line);
+  - a failing writer sets a sticky `Err` without panicking;
+  - concurrent `Marker` and `Output` under `-race`.
+- `Writer` satisfies an interface shaped like `loom.Recorder`; a compile-time check goes in
+  the M2 test.
+
+### M2 — Pane wiring
+Write set:
+- `pane.go`: fields `recorder` and `termRows`;
+- `pane_record.go` (new): `Recorder`, `SetRecorder`, `p.write`, and the teeing writer;
+- every write site listed above;
+- `terminal.Restore` gets an `io.Writer`, or an adapter, without an exported breaking
+  change;
+- `pane_test`/PTY tests following `pane_pty_test.go`, with condition waits and no sleeps
+  (issue 480).
+
+Tests:
+- the `r` event when the size changes at Run start;
+- `o` carries the frame (`ESC[startRow;1H`);
+- alt screen enter and exit captured;
+- mode toggles (mouse, paste) captured;
+- resize emits `r` once (dedupe against the per-frame `termSize`);
+- `Close` writes captured;
+- a recorder that returns slowly still ends Run cleanly;
+- `SetRecorder` while running is a no-op;
+- a nil recorder adds no allocation per frame (benchmark or AllocsPerRun).
+
+### M3 — playback check, docs, example
+Write set: `docs/Recording.md` (new), a README pointer, `examples/record/main.go`.
+- Round trip: feed a recorded stream into `vt.NewVT(cols, rows)` and compare the final screen
+  with the last canvas.
+- Docs cover the API, the close order, the Suspend gap, the probe flash, that keyboard input
+  is not recorded, and redaction being out of scope.
+- Canary, done by the host: `asciinema play` 3.2.1 plays the example's file. Measure bytes
+  per minute. Play in a terminal of a different size.
