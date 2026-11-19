@@ -147,3 +147,47 @@ implements M1 with `go vet` only and reports the code as untested.
 Resolved 2026-11-19 18:22: the owner disabled `process quota-1` for this session. The session id is
 empty, so `harnez exec --quota-1` cannot see it (and its bwrap fails anyway); tests run directly
 with `make test` / targeted `go test`, no bypass flags. Full-suite runs stay rare: one per milestone.
+
+## M1 review (host, 2026-11-19)
+Delivered (untested by dev): `98a355c9` minimal SGR diff writer, `650590f1` load/save by file
+type + control glyphs, `a9be4de0` menu and style keys gated on text files, `c84919d7` docs.
+Diff review: serializer covers all 8 `Style` fields, `22` re-emits kept bold/faint, reset
+colour is the zero value; file-type lookup reads the spec; Tab-with-selection on text files
+returns `Ignored()` like Tab without selection (consistent with the Tab policy).
+
+Host `make test` at `c84919d7` (quota-1 disabled): FAIL. Baseline at `7ad4e1f2` (pre-M1) for
+the suspect packages separates sandbox failures from regressions.
+- Pre-existing, environmental (also fail at `7ad4e1f2`; sandbox TMPDIR makes session socket
+  paths too long, PTY colour cells): `cmd/loom` TestSessionAttachUsesPersistentSessionFlag…,
+  `examples/media` TestMediaDemoPTYFillsAvailableWidth, `examples/usage/usage`
+  TestUsagePTYColorCells, `internal/session` (3 tests). Do not touch.
+- M1 regressions: `internal/editor` (green at `7ad4e1f2`): Test287MouseEditRefreshesMatches,
+  TestEditPTYDrawKeyAndBoxSubmenu, TestEditBottomBarClicks/Box, Test304, Test316, Test317,
+  Test318, Test358, Test349, Test356, Test361; root `TestRichDocumentANSIStyleRoundTrip`
+  (`richtext_test.go:48` "must end with a style reset"); `internal/apitest` TestPublicAPI
+  (loom, loom/specdefaults).
+
+### M1 fix-up Pre-Work (before M2)
+1. `internal/editor` tests that exercise styling, boxes or the popover open text-type paths
+   (`.txt`, `.md`, …) and now see the text-file menu. Switch those fixtures to `.ansi` paths;
+   change no assertion. Add editor-level tests that the same flows on a `.md` show only the
+   menu item and that ^D/^B do nothing.
+2. Hint bar and help still offer styling on text files (screen shows `^D Box` for a text
+   file). Hide style and box hints and help rows on `markdown`/`plain` (Decision 5).
+3. `richtext_test.go:48`: replace "ends with a reset" with the new contract, not a weaker one:
+   every line holding styled text ends with exactly one `ESC[0m` before its line break; an
+   unstyled trailing line has none; output never contains a line that is only `ESC[0m`.
+4. API snapshot: run `go test ./internal/apitest -update`, commit, and list the snapshot diff
+   in your report (expect `FileTypesDefaults` and the `FileTypes` field only).
+5. Width consistency: `richtextedit_box.go` (~254, 279), `richtextedit_box_selection.go`
+   (~165), `richtextedit_style.go` (~17), `richtextedit_popover_draw.go` (~387) still measure
+   with the old width path. Switch each to the control-aware width, or show why it cannot see a
+   control rune; add a test with a literal ESC in a `.md` line where cursor, selection and
+   search highlight land on the right cells.
+6. Test runs: targeted `go test` on touched packages as needed, then one full `make test` with
+   `TMPDIR` as given; report every FAIL, split into the baseline list above and new ones. Only
+   baseline failures may remain.
+
+### M2 Pre-Work (after fix-up)
+- Tabs: text files render a tab as one space; Go files and Makefiles use tabs. Render tabs to
+  the next tab stop (width from spec), with cursor and selection following the same cells.
