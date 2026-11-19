@@ -35,6 +35,9 @@ func (p *Pane) SetRecorder(r Recorder) {
 		return
 	}
 	p.recorder = r
+	if r == nil {
+		return // stopping records nothing, so the pane's size is left alone
+	}
 	if p.tty != nil {
 		p.cols, p.termRows = termSize(p.fd)
 	}

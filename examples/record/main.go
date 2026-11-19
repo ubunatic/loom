@@ -16,8 +16,6 @@ import (
 	"fmt"
 	"os"
 
-	"golang.org/x/term"
-
 	"ubunatic.com/loom"
 	"ubunatic.com/loom/asciicast"
 )
@@ -47,15 +45,15 @@ func run(path string) error {
 		return err
 	}
 
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	f, err := openCast(path)
 	if err != nil {
 		pane.Close()
 		return err
 	}
 
-	cols, rows := 80, 24
-	if w, h, err := term.GetSize(int(os.Stdin.Fd())); err == nil && w > 0 && h > 0 {
-		cols, rows = w, h
+	cols, rows, err := loom.TerminalSize()
+	if err != nil {
+		cols, rows = 80, 24
 	}
 	rec := asciicast.NewWriter(f, asciicast.Header{Cols: cols, Rows: rows, Title: "loom record example"})
 
@@ -74,6 +72,21 @@ func run(path string) error {
 	closeErr := rec.Close()
 	fileErr := f.Close()
 	return errors.Join(runErr, closeErr, fileErr)
+}
+
+// openCast creates or truncates path and sets its mode to 0600. The mode is set
+// after the open, so a file that already existed gets it too; O_CREATE alone
+// applies only to new files, and the umask can narrow it.
+func openCast(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := f.Chmod(0o600); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
 }
 
 // recordDemo draws a help line and a marker count. Its keys are handled on the

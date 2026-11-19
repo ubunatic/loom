@@ -1,3 +1,8 @@
+---
+title: Recording
+weight: 36
+---
+
 # Recording
 
 A pane can record the bytes it writes to the terminal as an asciicast v3 file,
@@ -54,7 +59,8 @@ Error checks are omitted above. `examples/record` shows the full version.
 - Input is never recorded: no keys, mouse events or pasted text.
 - Writes made in `New` happen before `SetRecorder` and are not recorded. This
   includes the cursor placement and the cursor-position query.
-- The zero-width-joiner probe writes are not recorded.
+- The zero-width-joiner probe writes are not recorded, so playback shows no
+  probe artifacts.
 - Output that a `Suspend` callback writes is not recorded, because the child
   writes to the terminal directly. The pane's own leave and resume sequences
   around the callback are recorded.
@@ -65,7 +71,8 @@ Error checks are omitted above. `examples/record` shows the full version.
 
 - The library takes an `io.Writer`, so the caller chooses the file and its
   mode.
-- `examples/record` creates the file with mode `0600`.
+- `examples/record` sets mode `0600` on the file, including a file that already
+  existed. It also truncates the file.
 
 ## Errors
 
@@ -84,5 +91,5 @@ marker and `q` to quit. The default file is `loom-record.cast`.
 ## Tests
 
 - `TestRecordReplaysToTheLastFrame` in `pane_record_test.go` replays the
-  recording into a `vt` terminal and checks the last frame, in both inline and
-  alternate-screen layouts.
+  recording into a `vt` terminal and compares every row of the screen with the
+  last frame, in both inline and alternate-screen layouts.

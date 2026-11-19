@@ -613,6 +613,18 @@ func TestNilRecorderAddsNoAllocation(t *testing.T) {
 	}
 }
 
+// TestSetRecorderNilKeepsSize: SetRecorder(nil) stops recording and leaves the
+// pane's size alone. The terminal here is 100x30, so reading it would show.
+func TestSetRecorderNilKeepsSize(t *testing.T) {
+	master, slave := openPTY(t)
+	setPTYSize(t, master, 100, 30)
+	p := &Pane{tty: slave, fd: int(slave.Fd()), cols: 80, termRows: 24}
+	p.SetRecorder(nil)
+	if p.cols != 80 || p.termRows != 24 {
+		t.Errorf("after SetRecorder(nil) the size is %dx%d, want 80x24 kept", p.cols, p.termRows)
+	}
+}
+
 // TestRecordSizeDedupe: SetRecorder sends the first Resize. Later sends happen
 // only when the cols or rows differ from the last one sent.
 func TestRecordSizeDedupe(t *testing.T) {
