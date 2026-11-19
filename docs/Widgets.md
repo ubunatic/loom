@@ -445,14 +445,28 @@ with arrow keys or the mouse wheel; clicking its backdrop closes it. F10 and
 Ctrl+Q quit the gallery. Hosts check `ModalOpen()` and route input to the editor
 first while a popup is open, including mouse events outside the editor bounds.
 The save picker opens as a bounded, bordered popup with directory search active;
-clicking outside closes it. `Save` and `SaveAs` use
-`RichDocument.ToANSI` unless `SerializeDocument` supplies an application format.
+clicking outside closes it. `Save` and `SaveAs` pick the format from the path (see File types below) unless
+`SerializeDocument` supplies an application format.
 Save errors remain available in `LastSaveError` and appear in the file bar.
 The File menu contains document actions only; Ctrl+Space continues to open the
 selection formatting popover. While the embedded ColorPicker is open, Up and
 Down move between foreground and background rows at the same column; Tab follows the host's normal
 focus traversal. Enter applies the active row and closes the picker, while Esc closes
 without further application and Ctrl+Space closes the entire formatting popover.
+
+File types: `RichTextEdit` picks the type from the path (case-insensitive) on
+every load and save. `.ansi`/`.ans` and an empty path use ANSI, `.tui` uses
+markup, and `.md`, `.markdown`, `.txt` and unknown extensions are plain text.
+Spec `rich_text_edit.file_types` lists the code and data extensions and the
+names `Makefile` and `Dockerfile`, which are also plain text. Markdown files
+load and save as plain text until styled Markdown is supported. A plain-text file
+loads each line as one unstyled span with escape bytes kept literal, and saves
+with its CRLF or LF endings and final-newline state. A mixed file saves every
+line in the first-seen style. C0 controls and DEL show as `control_glyph`
+(`▯`, one cell); a tab shows as one space cell. On a text file the File menu
+shows only the Hamburger action, the Link action is hidden, and the box, bold,
+italic and underline keys plus Tab with a selection return `Ignored`.
+Save As to a text file writes no styles.
 
 View mode: `ViewMode` (or `NewRichTextView`) makes the editor read-only. Movement,
 selection, mouse selection and copy (`Ctrl+C`/`Ctrl+Insert`) work; typing, `Ctrl+B/I/U`,

@@ -214,7 +214,9 @@ See `examples/markup/image.tui`.
 - `loom edit file.tui` opens and saves markup. `RichTextEdit` picks the format
   from the file extension on every load and save, so Save As from `.tui` to
   `.ansi` (or back) converts the file. A custom `SerializeDocument` hook still
-  takes precedence.
+  takes precedence. Plain-text paths (`.md`, `.txt`, code and data extensions)
+  are not markup: Save As to one writes the text with no `[attrs]` tags and no
+  styles, while the in-memory styles stay until the file is reloaded.
 - `loom markup file.tui` prints ANSI; `loom markup file.ansi` prints markup.
   Validate a design with `loom markup art.tui > art.ansi`, then `loom eval`,
   `loom measure` and `loom check-box` on `art.ansi`.
