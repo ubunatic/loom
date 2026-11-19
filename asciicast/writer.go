@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // Header holds the session metadata written as the first line.
@@ -40,6 +41,7 @@ type Writer struct {
 	start     time.Time     // interval baseline: the clock reading at construction
 	last      time.Time     // latest accepted event time; never moves backwards
 	emittedMs int64         // cumulative milliseconds already written
+	carry     []byte        // incomplete UTF-8 tail of the last Output, at most 3 bytes
 	exited    bool
 	closed    bool
 	err       error
@@ -93,13 +95,53 @@ func newWriter(out io.Writer, h Header, now func() time.Time) *Writer {
 // ── Events ──────────────────────────────────────────────────────────────
 
 // Output records the program output b at time t. Empty b records nothing.
+//
+// A UTF-8 sequence split across calls is joined: an incomplete sequence at the
+// end of b is held until the next Output. Exit and Close flush a held tail as
+// one event, where invalid bytes become U+FFFD.
 func (w *Writer) Output(t time.Time, b []byte) {
 	if len(b) == 0 {
 		return
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if len(w.carry) > 0 {
+		b = append(w.carry, b...)
+		w.carry = nil
+	}
+	b, w.carry = splitIncompleteTail(b)
+	if len(b) == 0 {
+		return
+	}
 	w.emit(t, "o", string(b))
+}
+
+// splitIncompleteTail splits b into the bytes to emit now and an incomplete
+// UTF-8 sequence at its end, at most utf8.UTFMax-1 bytes. The tail is a copy,
+// so the caller may reuse b.
+func splitIncompleteTail(b []byte) (head, tail []byte) {
+	for k := 1; k < utf8.UTFMax && k <= len(b); k++ {
+		c := b[len(b)-k]
+		if c&0xC0 == 0x80 { // continuation byte: keep looking for its lead
+			continue
+		}
+		if c >= 0xC0 && !utf8.FullRune(b[len(b)-k:]) {
+			return b[:len(b)-k], append([]byte(nil), b[len(b)-k:]...)
+		}
+		break
+	}
+	return b, nil
+}
+
+// flushTail emits a held incomplete sequence as one event at time t. The caller
+// holds w.mu.
+func (w *Writer) flushTail(t time.Time) {
+	if len(w.carry) == 0 {
+		return
+	}
+	tail := w.carry
+	w.carry = nil
+	w.emit(t, "o", string(tail))
 }
 
 // Resize records a terminal size change at time t.
@@ -126,14 +168,19 @@ func (w *Writer) Exit(code int) {
 		return
 	}
 	w.exited = true
+	w.flushTail(w.now())
 	w.emit(w.now(), "x", strconv.Itoa(code))
 }
 
-// Close stops recording: later events are dropped. It returns the first write
-// error, if any, and it is idempotent. It does not close the underlying writer.
+// Close stops recording: later events are dropped. A held UTF-8 tail is written
+// first. Close returns the first write error, if any, and it is idempotent. It
+// does not close the underlying writer.
 func (w *Writer) Close() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if !w.closed {
+		w.flushTail(w.now())
+	}
 	w.closed = true
 	return w.err
 }

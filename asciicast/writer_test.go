@@ -230,8 +230,10 @@ func TestIntervalDrift(t *testing.T) {
 				t.Errorf("sum of intervals = %d ms, want %d ms", sumMs, tt.wantSumMs)
 			}
 			elapsed := time.Duration(tt.n) * tt.step
-			if d := time.Duration(sumMs)*time.Millisecond - elapsed; d > time.Millisecond || d < -time.Millisecond {
-				t.Errorf("sum %v differs from real elapsed %v by %v, want within 1ms", time.Duration(sumMs)*time.Millisecond, elapsed, d)
+			// Rounding the cumulative time keeps the error within half a millisecond.
+			const bound = 500 * time.Microsecond
+			if d := time.Duration(sumMs)*time.Millisecond - elapsed; d > bound || d < -bound {
+				t.Errorf("sum %v differs from real elapsed %v by %v, want within %v", time.Duration(sumMs)*time.Millisecond, elapsed, d, bound)
 			}
 		})
 	}
@@ -244,7 +246,14 @@ func TestInvalidUTF8StaysValidJSON(t *testing.T) {
 	var buf bytes.Buffer
 	w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
 	w.Output(clk.at(0), []byte("a\xffb\xc3"))
-	want := lines(hdrPlain, `[0.000,"o","a�b�"]`)
+	// The trailing \xc3 is an incomplete sequence: it is held, not emitted.
+	if got, want := buf.String(), lines(hdrPlain, `[0.000,"o","a�b"]`); got != want {
+		t.Errorf("before Close:\n got %q\nwant %q", got, want)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatalf("Close() = %v", err)
+	}
+	want := lines(hdrPlain, `[0.000,"o","a�b"]`, `[0.000,"o","�"]`)
 	if got := buf.String(); got != want {
 		t.Errorf("output:\n got %q\nwant %q", got, want)
 	}
@@ -252,6 +261,106 @@ func TestInvalidUTF8StaysValidJSON(t *testing.T) {
 		if !json.Valid([]byte(line)) {
 			t.Errorf("line %q is not valid JSON", line)
 		}
+	}
+}
+
+// TestUTF8CarryJoinsSplitRunes splits one 4-byte emoji across Output calls.
+// The writer holds the incomplete prefix, so the result is one intact event.
+func TestUTF8CarryJoinsSplitRunes(t *testing.T) {
+	tests := []struct {
+		name  string
+		parts []string // F0 9F 98 80 is the emoji
+	}{
+		{name: "split 1+3", parts: []string{"\xf0", "\x9f\x98\x80"}},
+		{name: "split 2+2", parts: []string{"\xf0\x9f", "\x98\x80"}},
+		{name: "split 3+1", parts: []string{"\xf0\x9f\x98", "\x80"}},
+		{name: "split 1+1+2", parts: []string{"\xf0", "\x9f", "\x98\x80"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clk := newFakeClock()
+			var buf bytes.Buffer
+			w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
+			for _, p := range tt.parts {
+				w.Output(clk.at(0), []byte(p))
+			}
+			if got, want := buf.String(), lines(hdrPlain, `[0.000,"o","😀"]`); got != want {
+				t.Errorf("output:\n got %q\nwant %q", got, want)
+			}
+		})
+	}
+}
+
+// TestUTF8TailFlushedByCloseAndExit checks that a held incomplete sequence is
+// written once, as U+FFFD bytes, before Close or the exit event.
+func TestUTF8TailFlushedByCloseAndExit(t *testing.T) {
+	tests := []struct {
+		name  string
+		steps func(w *Writer, c *fakeClock)
+		want  []string
+	}{
+		{
+			name: "one byte tail at Close",
+			steps: func(w *Writer, c *fakeClock) {
+				w.Output(c.at(0), []byte("\xc3"))
+				w.Close()
+			},
+			want: []string{`[0.000,"o","�"]`},
+		},
+		{
+			name: "two byte tail at Close gives one U+FFFD per byte",
+			steps: func(w *Writer, c *fakeClock) {
+				w.Output(c.at(0), []byte("\xe2\x82"))
+				w.Close()
+			},
+			want: []string{`[0.000,"o","��"]`},
+		},
+		{
+			name: "tail flushed by Exit before the exit event",
+			steps: func(w *Writer, c *fakeClock) {
+				w.Output(c.at(time.Second), []byte("\xf0")) // held: no event, no clock move
+				w.Exit(0)                                   // same clock reading as the output
+			},
+			want: []string{`[1.000,"o","�"]`, `[0.000,"x","0"]`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clk := newFakeClock()
+			var buf bytes.Buffer
+			w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
+			tt.steps(w, clk)
+			if got, want := buf.String(), lines(append([]string{hdrPlain}, tt.want...)...); got != want {
+				t.Errorf("output:\n got %q\nwant %q", got, want)
+			}
+		})
+	}
+}
+
+// TestRoundingAtHalfMillisecond pins round-half-up. Truncation would give 0 and 0.
+func TestRoundingAtHalfMillisecond(t *testing.T) {
+	clk := newFakeClock()
+	var buf bytes.Buffer
+	w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
+	w.Output(clk.at(499999*time.Nanosecond), []byte("a")) // 0.4999 ms rounds to 0
+	w.Output(clk.at(500*time.Microsecond), []byte("b"))   // 0.5 ms rounds to 1
+	want := lines(hdrPlain, `[0.000,"o","a"]`, `[0.001,"o","b"]`)
+	if got := buf.String(); got != want {
+		t.Errorf("output:\n got %q\nwant %q", got, want)
+	}
+}
+
+// TestEventBeforeConstructionClamps: an event stamped before NewWriter sits at
+// the baseline, so its interval is 0.000 and the clock does not move back.
+func TestEventBeforeConstructionClamps(t *testing.T) {
+	clk := newFakeClock()
+	var buf bytes.Buffer
+	w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
+	w.Output(clk.t0.Add(-time.Second), []byte("a"))
+	w.Output(clk.at(time.Second), []byte("b"))
+	want := lines(hdrPlain, `[0.000,"o","a"]`, `[1.000,"o","b"]`)
+	if got := buf.String(); got != want {
+		t.Errorf("output:\n got %q\nwant %q", got, want)
 	}
 }
 
