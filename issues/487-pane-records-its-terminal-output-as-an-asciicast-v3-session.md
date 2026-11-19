@@ -209,7 +209,41 @@ Tests:
 - `SetRecorder` while running is a no-op;
 - a nil recorder adds no allocation per frame (benchmark or AllocsPerRun).
 
+**M2 delivered (Pane wiring):** commits `3d96c87b` (pre-work) and `81711dfe`. Every tty write
+after `New` goes through `p.write` or `recordingSink`; the only exception is the ZWJ probe
+(documented gap). The host ran `make test-q1`: 47 packages ok, none failed (root 13.9s).
+The cross-vendor review was x487 (agy:argon:high).
+
 ### M3 — playback check, docs, example
+**Pre-Work / Required Refinements (from the M2 reviews), done first in separate commits:**
+1. **[high] Test panes are not inline.** `newRecordedPane` uses `DefaultResizeConfig()`, and
+   `auto_fullscreen` (`spec/resize.yaml`) puts every test pane on the alt screen.
+   `endsWithReset` (accepts `Reset(false)` or `Reset(true)`) hid this.
+   `TestRecordFrameCarriesCursorMove` matched the `switchAltScreen` erase, not a frame.
+   Fix:
+   - Remove `endsWithReset`.
+   - Run the close and frame tests twice, once on an inline pane (`InlineOnly = true`,
+     expect exactly `terminal.Reset(false)`, first frame at `ESC[startRow;1H`) and once on an
+     alt pane (expect exactly `terminal.Reset(true)`, frame at `ESC[1;1H` after `?1049h`).
+   - `TestRecordingCoversEveryTTYWrite` runs on both kinds of pane.
+2. **[med] The size event comes first.** `SetRecorder` emits the `Resize` immediately with
+   the current `termSize(p.fd)` (when the tty is set) and enables size events from then on.
+   `startRecording` and `recLive` go away, or become that. `refreshStartupSize` then emits
+   `r` only if the size changed. As a result, startup `changeScreen` writes come after the
+   first `r`. Test: the first recorded event is a `Resize`.
+3. **[med] asciicast carry ordering.**
+   - A pending UTF-8 tail keeps the `t` of the `Output` that held it.
+   - `Resize`, `Marker`, `Exit` and `Close` flush a pending tail first, stamped with that
+     held `t`, so no event reorders around it.
+   - `Exit` reads the clock once.
+   - `Output` after `Close` or after an error leaves the carry untouched.
+   - Tests for each.
+4. **[med] SetRecorder concurrency contract.** The doc comment says: call `SetRecorder` from
+   the goroutine that will call `Run`, before `Run`. Do not try to make it safe off-goroutine.
+   Calling `Close` from another goroutine while Run is active is the existing caller-owned
+   Close contract (issue 479), not 487's.
+
+Then M3 proper:
 Write set: `docs/Recording.md` (new), a README pointer, `examples/record/main.go`.
 - Round trip: feed a recorded stream into `vt.NewVT(cols, rows)` and compare the final screen
   with the last canvas.
