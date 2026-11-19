@@ -70,6 +70,34 @@ Taken by the host in decide mode (2026-11-19), answering the open questions; rev
    literal characters, shown visibly, and saved back unchanged. Reason: parsing then dropping
    them on save would silently change the file.
 
+9. **Line endings** (dev question B): `markdown` and `plain` keep the source's CRLF/LF and
+   final-newline state; FinalNewline applies only to `ansi`/`tui` and to new files.
+10. **Interim style loss** (dev question D): until M3, Save As from a styled document to a
+    `markdown`/`plain` path drops the styles without a prompt. Acceptable only because M3
+    follows in this sprint; the ticket does not close before M3.
+11. **Developer model** (dev question C): the owner chose haiku:high for this sprint; that
+    overrides the AGENTS.md `terra:med` default for routing tickets. Keep the routing change
+    minimal: on `plain`/`markdown`, style keys (ctrl-b/i/u, ctrl-d box, Tab-with-selection
+    italic) fall through to the exact behaviour they have with no styling feature, returning
+    `Ignored()` where the key has no other action. Tab never gains a new action (Tab policy in
+    docs/Widgets.md). The host reviews this diff closely.
+12. **Test runs** (dev question A): every run, targeted or full, goes through the quota wrapper
+    and needs a source change since the previous run (`.harnez/rules/Quota.md`). Allowed order:
+    red targeted run → implement → `go test ./internal/apitest -update` if the API snapshot
+    changes → final `make test-q1`.
+
+## M1 Pre-Work / Required Refinements (host review of the plan, 2026-11-19)
+- Off-code diff writer: `22` clears both bold and faint, `23` italic, `24` underline (incl.
+  styled underlines, if any), `27` reverse, `29` strike; when one of a shared-off pair stays
+  (bold→faint only), re-emit it after `22`. Test bold+faint→faint, colour→default FG with BG
+  kept, 256-colour and truecolour to default.
+- `FromANSI(ToANSI(d))` round-trip test must cover every attribute the Style type has, not
+  only bold/italic.
+- Visible control glyph: only C0 controls (and DEL) other than tab; the glyph comes from spec;
+  cursor movement, selection and search use the same width-1 cell. Canary first, as planned.
+- Keep `Style.ANSI` and `AnsiBuffer` unchanged (Canvas depends on them).
+- `cmd/loom/markup.go` output change is fine; note it in the Upgrading row.
+
 ## Searcher findings (2026-11-19, haiku:low, read-only; verify before use)
 - Load: `richtextedit_file.go:92-108` `NewRichTextEditFromFile(With)`: `.tui` → markup, else
   `doc.FromANSI` (l.108). `IsMarkupPath` at l.81-83.
