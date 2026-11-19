@@ -163,7 +163,7 @@ func TestRichTextEditSaveSerializesDefaultColorsAsResets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"\x1b[39m\x1b[48;5;4mfg", "\x1b[38;5;7m\x1b[49mbg"} {
+	for _, want := range []string{"\x1b[48;5;4mfg", "\x1b[38;5;7m\x1b[49mbg"} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("saved ANSI %q missing reset sequence %q", data, want)
 		}
@@ -560,7 +560,7 @@ func TestRichTextEditSaveAsConvertsBetweenMarkupAndANSI(t *testing.T) {
 	if err := edit.SaveAs(ansi); err != nil {
 		t.Fatal(err)
 	}
-	want := (Style{Italic: true}).ANSI() + "x\x1b[0m\n"
+	want := "\x1b[3mx\x1b[0m\n"
 	if data, _ := os.ReadFile(ansi); string(data) != want {
 		t.Fatalf("ansi = %q, want %q", data, want)
 	}

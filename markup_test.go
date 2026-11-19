@@ -195,7 +195,7 @@ func TestMarkupMatchesANSIRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := direct.ToANSI(), (Style{Bold: true, FG: ColorIndex(1)}).ANSI()+"hi\x1b[0m"; got != want {
+	if got, want := direct.ToANSI(), "\x1b[1m\x1b[38;5;1mhi\x1b[0m"; got != want {
 		t.Fatalf("ToANSI = %q, want %q", got, want)
 	}
 }
