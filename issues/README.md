@@ -75,4 +75,5 @@ upkeep.
 | 482 | [482-vt-vt-ignores-ich-dch-il-dl-ech-and-scroll-regions-decstbm.md](482-vt-vt-ignores-ich-dch-il-dl-ech-and-scroll-regions-decstbm.md) | vt.VT ignores ICH, DCH, IL, DL, ECH and scroll regions (DECSTBM) | Open |
 | 483 | [483-measure-vs16-after-a-non-emoji-letter-marks-inside-indic-conjuncts-vt-fuzz-cursor-bound.md](483-measure-vs16-after-a-non-emoji-letter-marks-inside-indic-conjuncts-vt-fuzz-cursor-bound.md) | measure: VS16 after a non-emoji letter, marks inside Indic conjuncts, vt fuzz cursor bound | Open |
 | 484 | [484-session-child-esc-r-resets-the-outer-scroll-region-that-protects-the-session-bar.md](484-session-child-esc-r-resets-the-outer-scroll-region-that-protects-the-session-bar.md) | session: child ESC [ r resets the outer scroll region that protects the session bar | Open |
+| 487 | [487-pane-records-its-terminal-output-as-an-asciicast-v3-session.md](487-pane-records-its-terminal-output-as-an-asciicast-v3-session.md) | Pane records its terminal output as an asciicast v3 session | Open |
 <!-- harnez:end issues-active-index -->
