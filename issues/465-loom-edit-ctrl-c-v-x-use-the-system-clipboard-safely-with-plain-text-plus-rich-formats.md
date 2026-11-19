@@ -67,3 +67,10 @@ in the loom config. Decision (host, decide mode):
     local helper, else the internal clip.
 - Every mode falls back to the internal clip when its backend is missing (rule above).
 - The primary selection (middle-click) is 489 and reuses this backend and setting.
+
+## Pre-Work (from 436 audit, 2026-11-20)
+- `TextEntry` hard-codes `"ctrl-c"` (`text_entry.go:532`) while RichTextEdit reads the spec
+  `copy` binding (`spec/defaults.yaml:442`, `richtextedit_input.go:161`). Move TextEntry's
+  copy/cut/paste keys onto the spec bindings so both widgets share one source (docs/Spec.md),
+  keeping 436's contract: selected Ctrl+C copies and is consumed, unselected is `Ignored()`
+  (tests `TestTextEntryHasSelectionHostCopyRouting`, gallery `TestTextEntryDemoCtrlCPolicy`).
