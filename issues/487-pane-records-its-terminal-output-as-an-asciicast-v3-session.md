@@ -4,7 +4,7 @@
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Feature
-**Related**: taia session request 2026-11-19 (taia `--record [file]` depends on this API)
+**Related**: taia #314 (https://codeberg.org/harnez/taia/issues/314), which waits for the 487 release; message the taia session on release, on any API change, and with the v3-vs-v2 canary result
 
 ---
 
