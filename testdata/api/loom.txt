@@ -3303,9 +3303,10 @@ func (d *RichDocument) FromANSI(input string)
     commands. CRLF and bare CR line endings are normalized to LF.
 
 func (d RichDocument) ToANSI() string
-    ToANSI serializes visible text and SGR styling, ending with a full reset
-    when the document contains styled text. Pill labels are serialized as text;
-    semantic metadata remains in the document.
+    ToANSI serializes visible text and SGR styling. Each span emits only the
+    codes that change from the previous span, and a styled line ends with one
+    reset before its line break. Empty spans emit nothing. Pill labels are
+    serialized as text; semantic metadata remains in the document.
 
 func (d RichDocument) ToMarkup() string
     ToMarkup serializes d as .tui bracket markup. Each styled span becomes one
@@ -3408,11 +3409,13 @@ func NewRichTextEdit(doc *RichDocument) *RichTextEdit
 
 func NewRichTextEditFromFile(path string) (*RichTextEdit, error)
     NewRichTextEditFromFile creates a RichTextEdit populated with content from
-    path. A .tui path is parsed as bracket markup and saved with ToMarkup;
-    a markup syntax error is returned with the path, line and column. Other
-    paths use ANSI. If path does not exist, it initializes an empty document
-    bound to path. It sets FilePath = path and ShowFileBar = true. Markup image
-    tags show their alt text; use NewRichTextEditFromFileWith to render images.
+    path. The file type follows the path (see spec file_types): .ansi and .ans
+    load as ANSI, .tui as bracket markup, and text types (Markdown, plain
+    code and data) load as text, so escape bytes stay literal and save back
+    unchanged. A markup syntax error is returned with the path, line and column.
+    If path does not exist, it initializes an empty document bound to path.
+    It sets FilePath = path and ShowFileBar = true. Markup image tags show their
+    alt text; use NewRichTextEditFromFileWith to render images.
 
 func NewRichTextEditFromFileWith(path string, opts MarkupOptions) (*RichTextEdit, error)
     NewRichTextEditFromFileWith is NewRichTextEditFromFile with options for
@@ -3509,15 +3512,21 @@ func (e *RichTextEdit) Save() error
 
 func (e *RichTextEdit) SaveAs(path string) error
     SaveAs serializes the document, writes it to path, and associates path only
-    after both serialization and writing succeed. Without SerializeDocument the
-    format follows path: .tui writes markup, anything else ANSI, so Save As to
-    another extension converts the document.
+    after both serialization and writing succeed. Without SerializeDocument
+    the format follows the path type (spec file_types): .tui writes markup,
+    .ansi and .ans write SGR, and text types write visible text with no styles,
+    so Save As to another type converts the document. Styles stay in memory but
+    are not written to a text file.
 
 func (e *RichTextEdit) SetFocus(focused bool)
     SetFocus sets the editor focus state.
 
 func (e *RichTextEdit) SetSelection(from, to RichPosition)
     SetSelection sets a half-open selection range in rune offsets.
+
+func (e *RichTextEdit) StyledFile() bool
+    StyledFile reports whether the file keeps colour and box styling (ansi and
+    tui files). Text files show no colour, box or formatting items.
 
 type RichTextEditDefaults = specdefaults.RichTextEditDefaults
     RichTextEditDefaults defines selection and popover presentation defaults.
