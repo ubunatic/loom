@@ -382,7 +382,7 @@ func (e *RichTextEdit) popoverRectCoversSelection(rect Rect) bool {
 		offset, col := 0, 0
 		for _, span := range lines[lineIndex].Spans {
 			for _, cluster := range richClusters(span.Text) {
-				_, cellWidth := richClusterDisplay(cluster)
+				_, cellWidth := richClusterDisplay(cluster, col)
 				runeCount := len([]rune(cluster))
 				if offset < end && offset+runeCount > start && cellWidth > 0 && col-e.ScrollX < rect.X+rect.W && col+cellWidth-e.ScrollX > rect.X {
 					return true

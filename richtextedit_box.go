@@ -6,7 +6,6 @@ package loom
 import (
 	"reflect"
 	"strings"
-	"ubunatic.com/loom/measure"
 )
 
 func (e *RichTextEdit) wrapSelectionInBox() {
@@ -241,7 +240,7 @@ func boxNeighbourArms(lines []RichLine, line, column int) BoxArms {
 func richLineCell(line RichLine, column int) string {
 	for _, unit := range richLineUnits(line) {
 		start := richLineColumn(line, unit.start)
-		if column >= start && column < start+richTextCellWidth(unit.text) {
+		if column >= start && column < start+richTextCellWidth(unit.text, start) {
 			return unit.text
 		}
 	}
@@ -252,7 +251,7 @@ func richLineStyleAtColumn(line RichLine, column int) (Style, bool) {
 	cellX := 0
 	for _, span := range line.Spans {
 		for _, cluster := range richClusters(span.Text) {
-			_, width := richClusterDisplay(cluster)
+			_, width := richClusterDisplay(cluster, cellX)
 			if column >= cellX && column < cellX+width {
 				return span.Style, span.PillData == nil
 			}
@@ -265,7 +264,7 @@ func richLineStyleAtColumn(line RichLine, column int) (Style, bool) {
 func richLineOffsetAtColumn(line RichLine, column int) int {
 	for _, unit := range richLineUnits(line) {
 		start := richLineColumn(line, unit.start)
-		if column < start+richTextCellWidth(unit.text) {
+		if column < start+richTextCellWidth(unit.text, start) {
 			return unit.start
 		}
 	}
@@ -277,7 +276,7 @@ func richLineSetCell(line RichLine, column int, glyph string) RichLine {
 	cellX, replaced := 0, false
 	for _, span := range line.Spans {
 		for _, cluster := range richClusters(span.Text) {
-			_, width := richClusterDisplay(cluster)
+			_, width := richClusterDisplay(cluster, cellX)
 			if width <= 0 {
 				result = appendRichCellSpan(result, span, cluster)
 				continue
@@ -308,7 +307,7 @@ func richLineSetCell(line RichLine, column int, glyph string) RichLine {
 func richLineSetCellForeground(line RichLine, column int, foreground Color) RichLine {
 	for _, unit := range richLineUnits(line) {
 		start := richLineColumn(line, unit.start)
-		if column < start || column >= start+measure.StringWidth(unit.text) {
+		if column < start || column >= start+richTextCellWidth(unit.text, start) {
 			continue
 		}
 		if unit.pill {

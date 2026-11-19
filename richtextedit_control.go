@@ -3,7 +3,11 @@
 
 package loom
 
-import "ubunatic.com/loom/measure"
+import (
+	"strings"
+
+	"ubunatic.com/loom/measure"
+)
 
 // richControlRune reports the C0 controls, tab included, and DEL. Text files may
 // hold them; they are never cluster-merged with neighbours.
@@ -29,23 +33,28 @@ func richClusters(text string) []string {
 	return append(out, measure.Clusters(text[start:])...)
 }
 
-// richTextCellWidth returns the cells text is drawn at: each control rune takes
-// its glyph width, which measure.StringWidth does not count (issue 488 M1).
-func richTextCellWidth(text string) int {
+// richTextCellWidth returns the cells text fills when drawn from column col:
+// each control rune takes its glyph width, which measure.StringWidth does not
+// count (issue 488 M1), and a tab fills the cells up to the next tab stop
+// (issue 488 M2).
+func richTextCellWidth(text string, col int) int {
 	width := 0
 	for _, cluster := range richClusters(text) {
-		_, w := richClusterDisplay(cluster)
+		_, w := richClusterDisplay(cluster, col+width)
 		width += w
 	}
 	return width
 }
 
-// richClusterDisplay returns the text drawn for a cluster and its cell width.
-// A control rune is drawn as the spec control glyph; a tab takes one space cell.
-func richClusterDisplay(cluster string) (string, int) {
+// richClusterDisplay returns the text drawn for a cluster that starts at column
+// col, and its cell width. A tab draws spaces up to the next tab stop from the
+// spec; any other control rune draws the spec control glyph.
+func richClusterDisplay(cluster string, col int) (string, int) {
 	if len(cluster) == 1 && richControlRune(rune(cluster[0])) {
 		if cluster == "\t" {
-			return " ", 1
+			stop := max(1, SpeccedDefaults.RichTextEdit.FileTypes.TabStop)
+			width := stop - col%stop
+			return strings.Repeat(" ", width), width
 		}
 		glyph := SpeccedDefaults.RichTextEdit.FileTypes.ControlGlyph
 		return glyph, measure.StringWidth(glyph)

@@ -443,6 +443,8 @@ type FileTypesDefaults struct {
 	Plain        []string `yaml:"plain"`
 	PlainNames   []string `yaml:"plain_names"`
 	ControlGlyph string   `yaml:"control_glyph"`
+	// TabStop is the column width between tab stops in text files.
+	TabStop int `yaml:"tab_stop"`
 	// StylingHelpTitle names the help section that lists colour, box and
 	// style keys; text files hide it.
 	StylingHelpTitle string `yaml:"styling_help_title"`
@@ -477,6 +479,9 @@ func (t FileTypesDefaults) validate() error {
 		if name == "" || strings.ContainsAny(name, `/\`) {
 			return fmt.Errorf("rich_text_edit.file_types.plain_names has invalid name %q", name)
 		}
+	}
+	if t.TabStop < 1 || t.TabStop > 64 {
+		return fmt.Errorf("rich_text_edit.file_types.tab_stop must be between 1 and 64")
 	}
 	if t.ControlGlyph == "" {
 		return fmt.Errorf("rich_text_edit.file_types.control_glyph must not be empty")

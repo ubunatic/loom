@@ -11,13 +11,14 @@ func (e *RichTextEdit) openPopoverColorPicker() {
 		e.clampPosition(&from, lines)
 		line := lines[from.Line]
 		column := richLineColumn(line, from.Offset)
+		base := 0
 		for _, span := range line.Spans {
-			width := richTextCellWidth(span.Text)
-			if column < width {
+			width := richTextCellWidth(span.Text, base)
+			if column < base+width {
 				style = span.Style
 				break
 			}
-			column -= width
+			base += width
 		}
 	} else if !e.cursorInVoid {
 		lines := e.documentLines()

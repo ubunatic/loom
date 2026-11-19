@@ -160,7 +160,7 @@ func richBoxHasArms(lines []RichLine, row, col int, required BoxArms) bool {
 func richBoxCell(line RichLine, col int) string {
 	for _, unit := range richLineUnits(line) {
 		start := richLineColumn(line, unit.start)
-		width := richTextCellWidth(unit.text)
+		width := richTextCellWidth(unit.text, start)
 		if col >= start && col < start+width {
 			if unit.pill || width != 1 {
 				return ""

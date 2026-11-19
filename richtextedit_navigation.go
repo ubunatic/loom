@@ -73,7 +73,7 @@ func richLineColumn(line RichLine, offset int) int {
 				return col
 			}
 			consumed += clusterRunes
-			_, width := richClusterDisplay(cluster)
+			_, width := richClusterDisplay(cluster, col)
 			col += width
 		}
 	}

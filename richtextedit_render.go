@@ -153,22 +153,29 @@ func (e *RichTextEdit) drawLine(c *Canvas, rect Rect, line RichLine, lineIndex i
 	col, offset := 0, 0
 	for _, span := range line.Spans {
 		for _, cluster := range richClusters(span.Text) {
-			text, w := richClusterDisplay(cluster)
+			text, w := richClusterDisplay(cluster, col)
 			runeCount := len([]rune(cluster))
 			selected := e.HasSelection && offset < end && offset+runeCount > start
+			style := e.spanStyle(span)
+			for _, highlight := range e.Highlights {
+				from, to := highlight.From, highlight.To
+				if (lineIndex > from.Line || lineIndex == from.Line && offset+runeCount > from.Offset) &&
+					(lineIndex < to.Line || lineIndex == to.Line && offset < to.Offset) {
+					style = richOverlayStyle(style, highlight.Style, e.toolbarTheme().Selection.Color())
+				}
+			}
+			if selected {
+				style = e.selectionStyle(style)
+			}
 			x := rect.X + col - e.ScrollX
-			if w > 0 && x >= rect.X && x+w <= rect.X+rect.W {
-				style := e.spanStyle(span)
-				for _, highlight := range e.Highlights {
-					from, to := highlight.From, highlight.To
-					if (lineIndex > from.Line || lineIndex == from.Line && offset+runeCount > from.Offset) &&
-						(lineIndex < to.Line || lineIndex == to.Line && offset < to.Offset) {
-						style = richOverlayStyle(style, highlight.Style, e.toolbarTheme().Selection.Color())
+			if cluster == "\t" {
+				// A tab draws one blank cell for each column up to its stop.
+				for i := range w {
+					if x+i >= rect.X && x+i < rect.X+rect.W {
+						c.Set(x+i, rect.Y+lineIndex-e.ScrollY, Cell{Text: " ", Style: style})
 					}
 				}
-				if selected {
-					style = e.selectionStyle(style)
-				}
+			} else if w > 0 && x >= rect.X && x+w <= rect.X+rect.W {
 				c.Set(x, rect.Y+lineIndex-e.ScrollY, Cell{Text: text, Style: style})
 			}
 			col += w
