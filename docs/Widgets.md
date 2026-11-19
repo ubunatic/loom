@@ -456,17 +456,28 @@ without further application and Ctrl+Space closes the entire formatting popover.
 
 File types: `RichTextEdit` picks the type from the path (case-insensitive) on
 every load and save. `.ansi`/`.ans` and an empty path use ANSI, `.tui` uses
-markup, and `.md`, `.markdown`, `.txt` and unknown extensions are plain text.
+markup, and `.md`, `.markdown`, `.txt` and unknown extensions are Markdown.
 Spec `rich_text_edit.file_types` lists the code and data extensions and the
-names `Makefile` and `Dockerfile`, which are also plain text. Markdown files
-load and save as plain text until styled Markdown is supported. A plain-text file
-loads each line as one unstyled span with escape bytes kept literal, and saves
-with its CRLF or LF endings and final-newline state. A mixed file saves every
-line in the first-seen style. C0 controls and DEL show as `control_glyph`
-(`▯`, one cell); a tab shows as one space cell. On a text file the File menu
-shows only the Hamburger action, the Link action is hidden, and the box, bold,
-italic and underline keys plus Tab with a selection return `Ignored`.
-Save As to a text file writes no styles.
+names `Makefile` and `Dockerfile`, which are plain text. A Markdown file renders
+the subset: `**bold**`, `*italic*` (`***both***`), `~~strike~~`, `<ins>`/`<u>`
+underline, and a backslash escaping `\*`, `\~`, `\<` and `\\`. Inline code,
+block prefixes such as `#` and `-`, and fenced code blocks stay text with their
+markers visible. Unedited lines save byte for byte, with the file's CRLF or LF
+endings and final-newline state. An edited line with a style saves as markup. An
+edit that would not read back, such as italic on text whose markers do not pair
+up, or a style inside a fenced block, is refused: the document is restored and
+`StyleNotice()` returns the reason until the next key. A plain-text file loads
+each line as one unstyled span with escape bytes kept literal, and saves with its
+CRLF or LF endings and final-newline state. A mixed file saves every line in the
+first-seen style. C0 controls and DEL show as `control_glyph` (`▯`, one cell); a
+tab advances to the next `file_types.tab_stop` column (default 8) in text files.
+On a Markdown file the formatting popover lists B, I, U, S and the Hamburger
+action. The box key, colour picker, Frame and Link stay hidden, and the box key
+returns `Ignored`. Bold, italic, underline and Tab with a selection style the
+selection, and a style with no selection is refused with a notice. On a plain
+file the File menu shows only the Hamburger action, and the style keys return
+`Ignored`. Save As to a plain file writes no styles; Save As to Markdown writes
+markup for styled lines.
 
 View mode: `ViewMode` (or `NewRichTextView`) makes the editor read-only. Movement,
 selection, mouse selection and copy (`Ctrl+C`/`Ctrl+Insert`) work; typing, `Ctrl+B/I/U`,
