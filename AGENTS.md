@@ -1,4 +1,4 @@
-**Once per session, before your first task, read all Harnez rules in one call: `harnez read .harnez/rules/Tools.md .harnez/rules/Issues.md .harnez/rules/Quota.md .harnez/rules/Subagents.md .harnez/rules/Output.md .harnez/rules/Local.md`. Skip this if you already read them in this session. This follows Index.md order; Local.md overrides the other rules.**
+**Once per session, before your first task, read all Harnez rules in one call: `harnez read .harnez/rules/Tools.md .harnez/rules/Issues.md .harnez/rules/Quota.md .harnez/rules/Subagents.md .harnez/rules/Output.md .harnez/rules/Local.md`. Read the whole output; never pipe it through `head` or cut it off. Absent optional files are skipped. Skip this if you already read them in this session. This follows Index.md order; Local.md overrides the other rules.**
 
 Adhere to the following conventions.
 
@@ -24,15 +24,15 @@ Docs in `./docs/` are managed by harnez. <!-- harnez:bundled -->
 - Agentic Loop Practices @docs/AgenticLoop.md,
   5-phase loop (Advisory -> Dev -> Review -> Hygiene -> Retro), zero zombie guarantee
 - Bash/Shell @docs/Bash.md,
-  Read before multi-line shell: Make recipes, embedded scripts
-  No ";", break before then/else/docs
-  No "if [[]]", No "if []", Use "if test"
-  smart indent!
+  Read docs/Bash.md before writing shell (scripts, Make recipes, embedded shell): house style, not common Bash
+  Header `set -euo pipefail`; `if test`, never `[ ]` or `[[ ]]`; no `;`
+  First command on the `then`/`else`/`do` line, later ones aligned under it; never `then` or `do` alone on a line
+  Function bodies indent 3 spaces, no tabs; `printf`, not `echo`
   Use git -C/make -C, not cd
 - Canary-first development @docs/Canary.md,
   probe external mechanisms before building features on them
 - Git @docs/Git.md,
-  conventional commits, work on the default branch, don't push unless asked
+  conventional commits; branch rules follow Repo Setup; don't push unless asked
 - Go/Golang @docs/Go.md,
   Modern Go; substantive features and tests in internal/<feature>, thin cmd/<app> for test caching; avoid deps, use runes and display width
 - Release Pipeline @docs/GoRelease.md,

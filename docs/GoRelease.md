@@ -51,6 +51,12 @@ minisign -G -W -f -p ~/.minisign/<project>.pub -s ~/.minisign/<project>.key
 
 Auto-detected as `~/.minisign/<project>.key` by project dir name; else `--sign-key`/`-s <path>`.
 
+Publish the key: commit `keys/minisign/<KEYID>.pub` (unchanged) and list it in
+`keys/minisign/keys.yaml` (`schema: 1`, `keys:` with `id`, `maintainer`, `status:
+active|retired`, `added`, optional `retired`, `note`). Release attaches each active key as
+`minisign-<KEYID>.pub`, names the signer in the notes, and refuses an invalid index or a
+signing key that is not active; without `keys.yaml` it only warns.
+
 ### 2.4 `.goreleaser.yaml` (GoReleaser v2)
 
 ```yaml
@@ -131,7 +137,7 @@ then re-running clears the warning next release.
 Release only when the user or active `/goal` asks; otherwise recommend the bump and wait. First ensure a clean tree, committed/indexed docs and tickets, and passing `make lint` plus `make test-q1` (`make release` depends on `check`: gofmt, vet, and Go tests). Patch: compatible fixes/docs/refactors; minor: backward-compatible capabilities; major: breaking public APIs. A release pushes and publishes.
 
 ```bash
-make release                     # or: harnez release   (bumps patch by default)
+make release                     # or: harnez release   (infers minor/patch from tags, fallback patch)
 harnez release --bump patch      # or minor / major / 1.0.0
 harnez release --dry-run         # preview execution
 harnez release --continue        # resume a failed/interrupted publish
@@ -156,17 +162,15 @@ Runtime errors suppress usage; auth failures suggest `fj auth login`, followed b
 
 ### Protected main (`git.protected_main`)
 
-A plain `harnez release` still runs on the default branch, and also pushes any other unpushed
-commits there. Harnez does not check who runs it; the forge's branch protection decides whether the
-push is accepted. After a rejection, `harnez release --continue` finishes once the push is allowed.
+A plain `harnez release` on the default branch builds and signs locally, tries a direct push first
+(succeeding immediately when allowed), and if the forge rejects protected `main` falls back to
+pushing the bump commit as an AGit PR (`refs/for/<default>/release-vX.Y.Z`) and pauses with the
+tag local. Merge it with a merge commit or fast-forward (not squash/rebase), wait with
+`harnez pr wait <n> --contains <sha>`, then `harnez release --continue` pushes the tag, mirrors the
+other remotes and publishes. Before the merge, `--continue` only updates the PR.
 
-If you cannot push the default branch, release from `release/vX.Y.Z`; the bump commit and tag are
-made there and both are pushed. Open the PR and rebase-merge or fast-forward it so the tag stays on
-`main`'s history (a merge or squash commit leaves the tag off `main`). Harnez does not tag after
-the merge.
-
-To finish a rejected release through a PR, keep its local bump commit and tag: run
-`git switch -c release/vX.Y.Z`, `harnez release --continue`, then `git branch -f main origin/main`.
+On GitHub (no AGit), release from `release/vX.Y.Z`; the bump commit and tag are made there and
+both are pushed. Rebase-merge or fast-forward that PR so the tag stays on `main`'s history.
 
 ### 4.1 `go.work` and local co-development
 
