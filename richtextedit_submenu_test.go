@@ -115,12 +115,13 @@ func TestRichTextEditHamburgerSubmenuKeyboardAndMouse(t *testing.T) {
 func TestRichTextEditPopoverHamburgerRequiresFullBarWidth(t *testing.T) {
 	edit := richTestEditor(RichSpan{Text: "abc"})
 	edit.SetSelection(RichPosition{}, RichPosition{Offset: 3})
-	for _, width := range []int{18, 30, richPopoverBarWidth()} {
+	barWidth := edit.popoverBarWidth()
+	for _, width := range []int{18, 30, barWidth} {
 		canvas := NewCanvas(width, 5)
 		edit.Draw(canvas, canvas.Bounds())
-		wantOpen := width >= richPopoverBarWidth()
+		wantOpen := width >= barWidth
 		if got := len(edit.popoverButtons) > 0; got != wantOpen {
-			t.Fatalf("popover width %d open=%v, want %v (bar width %d)", width, got, wantOpen, richPopoverBarWidth())
+			t.Fatalf("popover width %d open=%v, want %v (bar width %d)", width, got, wantOpen, barWidth)
 		}
 	}
 }

@@ -94,6 +94,9 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 			e.popoverSuppressed = e.PopoverDefaults.ArrowsCancelUnfocusedMenu
 		}()
 	}
+	if !e.styledFile() && e.isStyleKey(key) {
+		return Ignored()
+	}
 	if key.Is(SpeccedDefaults.Editor.HotkeyBoxBinding) {
 		if e.HasSelection {
 			e.wrapSelectionInBox()
@@ -149,7 +152,7 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 			e.ShowPopover = true
 		}
 		e.popoverExplicit = true
-		e.popoverFocus = 0
+		e.popoverFocus = e.firstPopoverAction()
 		e.popoverFocusSet = true
 	case key.Is(SpeccedDefaults.RichTextEdit.Bindings["copy"]...):
 		if e.cursorInVoid {

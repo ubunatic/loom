@@ -86,9 +86,9 @@ func (e *RichTextEdit) consumeMouse(mouse MouseEvent) EventResult {
 			return e.popoverColorPicker.ConsumeMouse(childMouse)
 		}
 		if e.PopoverDefaults.MouseHoverFocus && mouse.Action == MouseHover {
-			for i, button := range e.popoverButtons {
+			for _, button := range e.popoverButtons {
 				if button.enabled && button.rect.Contains(mouse.X, mouse.Y) {
-					e.popoverFocus, e.popoverFocusSet = i, true
+					e.popoverFocus, e.popoverFocusSet = popoverActionIndex(button.action), true
 				}
 			}
 			for i, choice := range e.popoverBoxChoices {
@@ -117,9 +117,9 @@ func (e *RichTextEdit) consumeMouse(mouse MouseEvent) EventResult {
 					return Handled()
 				}
 			}
-			for i, button := range e.popoverButtons {
+			for _, button := range e.popoverButtons {
 				if button.enabled && button.rect.Contains(mouse.X, mouse.Y) {
-					e.popoverFocus, e.popoverFocusSet = i, true
+					e.popoverFocus, e.popoverFocusSet = popoverActionIndex(button.action), true
 					e.applyPopoverAction(button.action)
 					e.popoverRelease = true
 					break

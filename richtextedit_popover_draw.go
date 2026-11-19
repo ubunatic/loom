@@ -70,14 +70,7 @@ func (e *RichTextEdit) popoverGeometry(r Rect, lines []RichLine) (bar Rect, anch
 	if anchorX < 0 || anchorX >= r.W || anchorY < 0 || anchorY >= r.H {
 		return
 	}
-	width := 1 // Leading padding before the first label.
-	labels := richPopoverLabels()
-	for i, label := range labels {
-		width += measure.StringWidth(label) + 1
-		if i < len(labels)-1 {
-			width++
-		}
-	}
+	width := e.popoverBarWidth()
 	defs := SpeccedDefaults.RichTextEdit
 	barY := 0
 	pointer = defs.PointerUpGlyph
@@ -124,12 +117,14 @@ func (e *RichTextEdit) drawPopover(c *Canvas, r Rect, lines []RichLine) {
 	barX, barY, width := bar.X, bar.Y, bar.W
 	defs := SpeccedDefaults.RichTextEdit
 	labels := richPopoverLabels()
+	visible := e.popoverVisibleActions()
 	toolbarStyle := Style{FG: ColorIndex(uint8(defs.ToolbarFG)), BG: ColorIndex(uint8(defs.ToolbarBG))}
 	x := barX
-	for i, label := range labels {
+	for n, i := range visible {
+		label := labels[i]
 		prefix := 0
 		buttonX := x
-		if i == 0 {
+		if n == 0 {
 			prefix = 1
 		} else {
 			buttonX-- // The preceding separator belongs to this item's hit area.
@@ -162,9 +157,9 @@ func (e *RichTextEdit) drawPopover(c *Canvas, r Rect, lines []RichLine) {
 			column += measure.RuneWidth(ch)
 		}
 		x += measure.StringWidth(label) + prefix + 1
-		if i < len(labels)-1 {
+		if n < len(visible)-1 {
 			separatorStyle := Style{FG: ColorIndex(uint8(defs.SeparatorFG)), BG: ColorIndex(uint8(defs.SeparatorBG))}
-			if e.popoverFocusSet && i+1 == e.popoverFocus {
+			if e.popoverFocusSet && visible[n+1] == e.popoverFocus {
 				separatorStyle.BG = e.toolbarTheme().Selection.Color()
 			}
 			c.Set(r.X+x, r.Y+barY, Cell{Text: defs.SeparatorGlyph, Style: separatorStyle})
@@ -177,12 +172,14 @@ func (e *RichTextEdit) drawPopover(c *Canvas, r Rect, lines []RichLine) {
 	e.drawPopoverHamburger(c, r, barY)
 }
 
-func richPopoverBarWidth() int {
+// popoverBarWidth is the cell width of the listed actions with their separators.
+func (e *RichTextEdit) popoverBarWidth() int {
 	labels := richPopoverLabels()
+	visible := e.popoverVisibleActions()
 	width := 1 // Leading padding before the first label.
-	for i, label := range labels {
-		width += measure.StringWidth(label) + 1
-		if i < len(labels)-1 {
+	for n, i := range visible {
+		width += measure.StringWidth(labels[i]) + 1
+		if n < len(visible)-1 {
 			width++
 		}
 	}
