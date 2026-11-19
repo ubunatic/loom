@@ -65,6 +65,31 @@ Taken by the host in decide mode (2026-11-19), answering the open questions; rev
    prompt: keep styles as Markdown (only if the styles fit the subset), ANSI or TUI (each fixes
    the extension), or clear styles and save as is, or cancel. Ctrl+N stays in 305.
 
+8. **Loading non-ANSI types**: `plain` and `markdown` files are loaded as text; escape bytes
+   already in them (like the owner's damaged `test.md`) are not parsed into styles but kept as
+   literal characters, shown visibly, and saved back unchanged. Reason: parsing then dropping
+   them on save would silently change the file.
+
+## Searcher findings (2026-11-19, haiku:low, read-only; verify before use)
+- Load: `richtextedit_file.go:92-108` `NewRichTextEditFromFile(With)`: `.tui` → markup, else
+  `doc.FromANSI` (l.108). `IsMarkupPath` at l.81-83.
+- Save: `richtextedit_file.go:166-199` `SaveAs`: `.tui` → `ToMarkup()` (l.176), else
+  `Document.ToANSI()` (l.179) plus final newline (l.180-182). Definition of `Document.ToANSI`
+  not located by the searcher.
+- Serializer: `ansibuffer.go` `writeStyleTransition` (~l.432-441): the 306 trim only covers
+  blank→styled; styled→styled transitions emit the full `Style().ANSI()` (likely the repeated
+  `ESC[0m … ESC[39m ESC[49m`). End-of-row reset at ~l.474-478 (likely source of the stray
+  `ESC[0m`). 306 commits `cec99d6b`, `cba4c6d9` were not reverted.
+- Menu: `richtextedit_popover_draw.go:32` `richPopoverActions` {B, I, U, S, ColorPicker, Box,
+  Link, Hamburger}; dispatch `richtextedit_popover_input.go:173-181`; filter hook
+  `popoverActionEnabled` (`richtextedit_popover_input.go:290-293`). Style keys in
+  `spec/defaults.yaml:433-441` (ctrl-b/i/u), handled in `richtextedit_input.go` (unverified).
+- Spec: `spec/defaults.yaml:423` `rich_text_edit` section; parsed in `specdefaults/defaults.go`
+  (~l.1039); `SpeccedDefaults` re-exported in `defaults.go:137`.
+- No reusable Markdown parser found in the root package (441's `MarkdownValue` not found there).
+- Tests to extend: `richtextedit_file_test.go`, `richtextedit_test.go`,
+  `richtextedit_golden_test.go`, `markup_test.go`, `ansibuffer_test.go`, `ansi_compat_test.go`.
+
 ## 3. Implementation & Verification Plan
 /goal `loom edit` never writes ANSI escape codes into files whose type does not support them,
 offers only the styling actions the file type can save, and round-trips the basic Markdown
@@ -72,7 +97,7 @@ subset in Markdown files without changing unedited lines (Decision 1-7). Stop an
 blocked on a format or UX decision or a denied permission; on a loop or no progress, clear the
 goal and write a failure report here.
 
-- M1 (file types and safe save): file-type model (Decision 1) with the spec list; `plain` and
+- M1 (file types and safe save): file-type model (Decision 1) with the spec list; load per Decision 8; `plain` and
   `markdown` never write SGR; menu and style keys follow the type (Decision 5); serializer bugs
   (Decision 6). Reproduction tests first: styled save of a `.md` and a `.yaml`, trailing
   `ESC[0m`, repeated default codes. Until M2 lands, `markdown` behaves like `plain`.
