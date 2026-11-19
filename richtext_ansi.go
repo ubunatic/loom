@@ -4,8 +4,9 @@
 package loom
 
 // ToANSI serializes visible text and SGR styling. Each span emits only the codes
-// that change from the previous span, and a styled line ends with one reset
-// before its line break. Empty spans emit nothing.
+// that change from the previous span. A reset closes styled text before each
+// line break, so a line that ends in plain text has no reset. Empty spans emit
+// nothing.
 // Pill labels are serialized as text; semantic metadata remains in the document.
 func (d RichDocument) ToANSI() string {
 	var out []byte
