@@ -135,3 +135,11 @@ goal and write a failure report here.
 - M3 (no-arg and convert prompt): Decision 7, reusing the Save As dialog (268).
 - Owner check after M1 and M2 with files in `.harnez/scratch/` (owner runs `loom edit` on them).
 - Re-check live code and recent commits first; the save path may have moved.
+
+## Blocker: Quota-1 wrapper inside taia (2026-11-19)
+`harnez exec --quota-1` sandboxes with bwrap. In this taia session the taia bwrap broker
+refuses a `/` bind and the system bwrap fails (`setting up uid map: Permission denied`), so no
+test run is possible here; the failed attempt still consumed the quota slot. Agents must not
+bypass. Pending owner choice: run `make test-q1` on the host when asked, `/disable` the quota
+rule for this session, or restart taia with user namespaces allowed. Meanwhile the developer
+implements M1 with `go vet` only and reports the code as untested.
