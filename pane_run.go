@@ -105,10 +105,7 @@ func (p *Pane) RunWatch(ctx context.Context, root Widget, cadence Cadence, colle
 
 func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time.Time, collect func(time.Time) error) error {
 	p.running.Store(true)
-	defer func() {
-		p.recLive = false
-		p.running.Store(false)
-	}()
+	defer p.running.Store(false)
 	p.invalidateOnce.Do(func() { p.invalidate = make(chan struct{}, 1) })
 	bindInvalidationTree(root, p.Invalidate)
 	bindClipboardTree(root, func(text string) {
@@ -183,7 +180,6 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 	// registration and the probe, before allocating the first canvas.
 	measure.DetectZWJMode(p.tty, p.tty, p.startRow)
 	p.refreshStartupSize()
-	p.startRecording()
 	cols = p.cols
 	if p.MaxCols > 0 && cols > p.MaxCols {
 		cols = p.MaxCols

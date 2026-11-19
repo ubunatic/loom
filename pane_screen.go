@@ -144,6 +144,7 @@ func (p *Pane) refreshStartupSize() {
 		p.startRow, p.rows = 1, max(1, rows)
 	}
 	p.cols = cols
+	p.recordSize(false) // a Resize only if the size changed since SetRecorder
 }
 
 // ScreenMode is where the pane draws: a few rows below the prompt, the whole

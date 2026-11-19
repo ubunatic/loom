@@ -10,13 +10,20 @@ import "time"
 type Recorder interface {
 	// Output records the bytes written to the terminal at time t.
 	Output(t time.Time, b []byte)
-	// Resize records a terminal size change at time t. Run emits one at its
-	// start, then one per later size change.
+	// Resize records a terminal size change at time t. SetRecorder emits the
+	// first one, with the size at the time of the call.
 	Resize(t time.Time, cols, rows int)
 }
 
-// SetRecorder sets the recorder for the pane's terminal output. Call it before
-// Run: while Run is active it does nothing. Pass nil to stop recording.
+// SetRecorder sets the recorder for the pane's terminal output. Pass nil to
+// stop recording.
+//
+// Call SetRecorder from the goroutine that will call Run, before Run. While Run
+// is active it does nothing. Calling it from another goroutine during Run is a
+// data race, and it is not supported.
+//
+// SetRecorder records a Resize with the current terminal size at once. Later
+// size changes are recorded as they happen.
 //
 // Writes are teed in order. The pane writes to the terminal first and then
 // records the bytes the terminal accepted, so a recording never holds bytes
@@ -28,6 +35,10 @@ func (p *Pane) SetRecorder(r Recorder) {
 		return
 	}
 	p.recorder = r
+	if p.tty != nil {
+		p.cols, p.termRows = termSize(p.fd)
+	}
+	p.recordSize(true)
 }
 
 // recordingSink is an io.Writer and io.StringWriter that sends through the pane,
@@ -56,19 +67,10 @@ func (p *Pane) clock() time.Time {
 	return time.Now()
 }
 
-// startRecording enables size events and emits the start Resize with the size
-// read at Run start. Writes before this point are recorded without a size
-// event; the start Resize corrects a size that changed since the header.
-func (p *Pane) startRecording() {
-	p.recLive = true
-	p.recordSize(true)
-}
-
 // recordSize records a Resize when the terminal size differs from the last one
-// recorded. force records it regardless (Run start). It does nothing without a
-// recorder, or before startRecording.
+// recorded. force records it regardless. It does nothing without a recorder.
 func (p *Pane) recordSize(force bool) {
-	if p.recorder == nil || !p.recLive {
+	if p.recorder == nil {
 		return
 	}
 	if !force && p.cols == p.recCols && p.termRows == p.recRows {

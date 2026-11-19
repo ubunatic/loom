@@ -171,8 +171,6 @@ type Pane struct {
 	recorder Recorder
 	// running is set while run is active; SetRecorder is a no-op then.
 	running atomic.Bool
-	// recLive gates Resize events to after Run's start event (run loop only).
-	recLive bool
 	// termRows is the terminal height at the last size read; recCols and
 	// recRows hold the size last sent to recorder.
 	termRows         int

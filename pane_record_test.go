@@ -292,7 +292,7 @@ func waitRun(t *testing.T, errc <-chan error) {
 // ── Recording ───────────────────────────────────────────────────────────
 
 // TestRecordRunStartResize: the size changes between SetRecorder and Run. Run
-// emits one Resize with the size it reads, before its first frame.
+// records the new size before its first frame.
 func TestRecordRunStartResize(t *testing.T) {
 	rec := newMemRecorder()
 	p, master, _ := newRecordedPane(t, 80, 24, rec)
@@ -302,14 +302,14 @@ func TestRecordRunStartResize(t *testing.T) {
 	evs := rec.await(t, "a frame at 100 columns", hasOutput("cols 100"))
 	resize, frame := -1, -1
 	for i, ev := range evs {
-		if ev.kind == "r" && resize < 0 {
+		if ev == (recEvent{kind: "r", cols: 100, rows: 30}) && resize < 0 {
 			resize = i
 		}
 		if ev.kind == "o" && frame < 0 && strings.Contains(ev.data, "cols 100") {
 			frame = i
 		}
 	}
-	if resize < 0 || evs[resize] != (recEvent{kind: "r", cols: 100, rows: 30}) || resize > frame {
+	if resize < 0 || resize > frame {
 		t.Fatalf("events = %+v, want r 100x30 before the first frame at 100 columns", evs)
 	}
 	if n := countResizes(evs, 100, 30); n != 1 {
@@ -374,8 +374,25 @@ func TestRecordModeToggles(t *testing.T) {
 	requireOrdered(t, out, "\x1b[?2004h", "\x1b[?2004l")
 }
 
-// TestRecordResizeOnce: one real resize gives one Resize event. The start event
-// and the resize are the only two.
+// TestRecordFirstEventIsResize: the first recorded event is the Resize that
+// SetRecorder sends, even when a write comes before Run.
+func TestRecordFirstEventIsResize(t *testing.T) {
+	rec := newMemRecorder()
+	p, master, _ := newRecordedPane(t, 80, 24, rec)
+	p.EnableMouseClicks() // a tty write after SetRecorder and before Run
+	errc := startRun(p, recordTestWidget{})
+
+	rec.await(t, "a frame", hasOutput("cols 80"))
+	sendKey(t, master, "q")
+	waitRun(t, errc)
+	evs := rec.snapshot()
+	if len(evs) == 0 || evs[0] != (recEvent{kind: "r", cols: 80, rows: 24}) {
+		t.Errorf("first event = %+v, want a Resize to 80x24", evs[:min(1, len(evs))])
+	}
+}
+
+// TestRecordResizeOnce: one real resize gives one Resize event. The one from
+// SetRecorder and the resize are the only two.
 func TestRecordResizeOnce(t *testing.T) {
 	rec := newMemRecorder()
 	p, master, _ := newRecordedPane(t, 80, 24, rec)
@@ -519,13 +536,12 @@ func TestNilRecorderAddsNoAllocation(t *testing.T) {
 	}
 }
 
-// TestRecordSizeDedupe: the start Resize is always sent. Later sends happen
+// TestRecordSizeDedupe: SetRecorder sends the first Resize. Later sends happen
 // only when the cols or rows differ from the last one sent.
 func TestRecordSizeDedupe(t *testing.T) {
 	rec := newMemRecorder()
-	p := &Pane{recorder: rec, cols: 80, termRows: 24}
-	p.recordSize(false) // before the start event: nothing
-	p.startRecording()  // always sent, even at the header size
+	p := &Pane{cols: 80, termRows: 24}
+	p.SetRecorder(rec)  // no tty, so the size stays as set; sends the first Resize
 	p.recordSize(false) // unchanged: nothing
 	p.cols = 100
 	p.recordSize(false) // cols changed
