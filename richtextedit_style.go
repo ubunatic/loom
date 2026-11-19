@@ -122,6 +122,11 @@ func (e *RichTextEdit) toggleAttribute(set func(*Style, bool), enabled func(Styl
 		e.mutate(false, false, func() { e.toggleRange(from, to, set, enabled) })
 		return
 	}
+	if e.markdownFile() {
+		// Markdown styles are text in the file, so a style needs text to apply to.
+		e.styleNotice = SpeccedDefaults.RichTextEdit.FileTypes.StyleNeedsSelectionNotice
+		return
+	}
 	set(&e.ActiveStyle, !enabled(e.ActiveStyle))
 	e.activeStyleSet = true
 }

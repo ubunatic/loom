@@ -141,8 +141,12 @@ func (b *richTextEditFileBar) status() string {
 	if e.FilePath != "" {
 		name = filepath.Base(e.FilePath)
 	}
-	status := e.DocState().Label()
-	return name + SpeccedDefaults.RichTextEdit.StatusSeparator + status
+	status := name + SpeccedDefaults.RichTextEdit.StatusSeparator + e.DocState().Label()
+	if e.styleNotice != "" {
+		// A refused style replaces nothing: the notice follows the document state.
+		status += SpeccedDefaults.RichTextEdit.StatusSeparator + e.styleNotice
+	}
+	return status
 }
 
 func truncateRichTextFileBarStatus(status string, width int) string {

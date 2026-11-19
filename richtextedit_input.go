@@ -12,6 +12,7 @@ import (
 // It fires OnStateChange when the key changed the document state.
 func (e *RichTextEdit) ConsumeKey(key KeyEvent) EventResult {
 	defer e.notifyStateChange()
+	e.styleNotice = ""
 	return e.consumeKey(key)
 }
 
@@ -54,7 +55,10 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 		e.fileBar.menu.Open = false
 		e.fileBar.menu.SetFocus(false)
 		help := newRichTextEditHelp(e.helpSections)
-		if !e.styledFile() {
+		switch {
+		case e.markdownFile():
+			help.sections = markdownHelpSections(help.sections)
+		case !e.styledFile():
 			help.sections = textFileHelpSections(help.sections)
 		}
 		e.helpPopup = NewPopup(SpeccedDefaults.RichTextEdit.HelpTitle, help)
@@ -98,7 +102,7 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 			e.popoverSuppressed = e.PopoverDefaults.ArrowsCancelUnfocusedMenu
 		}()
 	}
-	if !e.styledFile() && e.isStyleKey(key) {
+	if e.isStyleKey(key) && !e.styleKeyApplies(key) {
 		return Ignored()
 	}
 	if key.Is(SpeccedDefaults.Editor.HotkeyBoxBinding) {

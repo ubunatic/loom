@@ -26,6 +26,9 @@ type RichTextEdit struct {
 	// cursor. A highlight with Reveal set is kept in view while unfocused.
 	Highlights  []RichTextHighlight
 	ActiveStyle Style
+	// styleNotice explains the last refused style or edit in a Markdown file. It
+	// is cleared by the next key.
+	styleNotice string
 	ScrollX     int
 	ScrollY     int
 	ShowCursor  bool

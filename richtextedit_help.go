@@ -26,21 +26,38 @@ func newRichTextEditHelp(extra []HelpSection) *richTextEditHelp {
 }
 
 // textFileHelpSections drops the styling section and every row bound to the box
-// key, for text files where those keys do nothing (issue 488 M1 fix-up). Other
-// rows keep their order, and a section left empty disappears.
+// key, for plain text files where those keys do nothing (issue 488 M1 fix-up).
 func textFileHelpSections(sections []HelpSection) []HelpSection {
+	return fileHelpSections(sections, false, nil)
+}
+
+// markdownHelpSections keeps the styling section for Markdown, where bold,
+// italic and underline work, but drops the box rows and the hidden label
+// prefixes (colour and drawing).
+func markdownHelpSections(sections []HelpSection) []HelpSection {
+	return fileHelpSections(sections, true, SpeccedDefaults.RichTextEdit.FileTypes.MarkdownHelpHidden)
+}
+
+// fileHelpSections filters help sections for a text file. The styling section
+// is dropped unless keepStyling is set; rows bound to the box key or whose label
+// starts with a hidden prefix are dropped. Other rows keep their order, and a
+// section left empty disappears.
+func fileHelpSections(sections []HelpSection, keepStyling bool, hidden []string) []HelpSection {
 	styling := SpeccedDefaults.RichTextEdit.FileTypes.StylingHelpTitle
 	box := SpeccedDefaults.Editor.HotkeyBoxBinding
 	var out []HelpSection
 	for _, section := range sections {
-		if section.Title == styling {
+		if section.Title == styling && !keepStyling {
 			continue
 		}
 		var entries []HelpEntry
 		for _, entry := range section.Entries {
-			if !slices.Contains(entry.Keys, box) {
-				entries = append(entries, entry)
+			if slices.Contains(entry.Keys, box) || slices.ContainsFunc(hidden, func(prefix string) bool {
+				return strings.HasPrefix(entry.Label, prefix)
+			}) {
+				continue
 			}
+			entries = append(entries, entry)
 		}
 		if len(entries) > 0 {
 			section.Entries = entries

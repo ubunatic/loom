@@ -294,13 +294,13 @@ func (e *RichTextEdit) popoverActionEnabled(index int) bool {
 }
 
 func (e *RichTextEdit) initialPopoverFocus() int {
-	if !e.styledFile() {
+	if !e.styledFile() && !e.markdownFile() {
 		return e.firstPopoverAction()
 	}
-	if !e.HasSelection && e.popoverAtCursor {
+	if e.styledFile() && !e.HasSelection && e.popoverAtCursor {
 		return popoverActionIndex("Box")
 	}
-	if e.boxSelection != nil {
+	if e.styledFile() && e.boxSelection != nil {
 		return popoverActionIndex("Box")
 	}
 	for i, active := range []func(Style) bool{

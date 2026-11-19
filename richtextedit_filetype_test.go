@@ -97,35 +97,6 @@ func TestRichTextEditSaveAsPlainWritesNoStyles(t *testing.T) {
 	}
 }
 
-func TestRichTextEditTextFilesIgnoreStyleKeys(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "notes.md")
-	if err := os.WriteFile(path, []byte("hello\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	edit, err := NewRichTextEditFromFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	edit.ShowFileBar, edit.ShowPopover = false, false
-	edit.SelectionFrom, edit.SelectionTo, edit.HasSelection = RichPosition{}, RichPosition{Offset: 5}, true
-	defs := SpeccedDefaults.RichTextEdit
-	keys := []string{
-		defs.Bindings["bold"][0],
-		defs.Bindings["italic"][0],
-		defs.Bindings["underline"][0],
-		defs.Bindings["tab"][0],
-		SpeccedDefaults.Editor.HotkeyBoxBinding,
-	}
-	for _, key := range keys {
-		if result := edit.ConsumeKey(KeyEvent{Key: key}); result.Consumed {
-			t.Fatalf("key %q was consumed in a text file, want Ignored", key)
-		}
-	}
-	if edit.IsModified() || edit.BoxMode || edit.Document.ToPlainText() != "hello" {
-		t.Fatalf("style keys changed a text file: text %q, modified %v, box %v", edit.Document.ToPlainText(), edit.IsModified(), edit.BoxMode)
-	}
-}
-
 func richPopoverLabelsOf(edit *RichTextEdit) []string {
 	var labels []string
 	for _, button := range edit.popoverButtons {
@@ -134,25 +105,35 @@ func richPopoverLabelsOf(edit *RichTextEdit) []string {
 	return labels
 }
 
+// Markdown lists the text styles and the menu (issue 488 M2); plain files list
+// only the menu.
 func TestRichTextEditTextFilesMenuShowsOnlyHamburger(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "notes.md")
-	if err := os.WriteFile(path, []byte("one\ntwo\nthree\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	textEdit, err := NewRichTextEditFromFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	defs := SpeccedDefaults.RichTextEdit
 	selectLineTwo := func(edit *RichTextEdit) {
 		edit.popoverExplicit = true
 		edit.SelectionFrom, edit.SelectionTo, edit.HasSelection = RichPosition{Line: 2}, RichPosition{Line: 2, Offset: 3}, true
 	}
-	selectLineTwo(textEdit)
 	canvas := NewCanvas(60, 6)
-	textEdit.Draw(canvas, canvas.Bounds())
-	defs := SpeccedDefaults.RichTextEdit
-	if got, want := richPopoverLabelsOf(textEdit), []string{defs.PopoverHamburgerLabel}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("text file menu labels = %q, want only %q", got, want)
+	for _, tt := range []struct {
+		name string
+		want []string
+	}{
+		{"notes.md", []string{"B", "I", "U", "S", defs.PopoverHamburgerLabel}},
+		{"notes.go", []string{defs.PopoverHamburgerLabel}},
+	} {
+		path := filepath.Join(t.TempDir(), tt.name)
+		if err := os.WriteFile(path, []byte("one\ntwo\nthree\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		textEdit, err := NewRichTextEditFromFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		selectLineTwo(textEdit)
+		textEdit.Draw(canvas, canvas.Bounds())
+		if got := richPopoverLabelsOf(textEdit); !reflect.DeepEqual(got, tt.want) {
+			t.Fatalf("%s menu labels = %q, want %q", tt.name, got, tt.want)
+		}
 	}
 
 	styledEdit := NewRichTextEdit(&RichDocument{Lines: []RichLine{{Spans: []RichSpan{{Text: "one"}}}, {Spans: []RichSpan{{Text: "two"}}}, {Spans: []RichSpan{{Text: "three"}}}}})

@@ -448,6 +448,12 @@ type FileTypesDefaults struct {
 	// StylingHelpTitle names the help section that lists colour, box and
 	// style keys; text files hide it.
 	StylingHelpTitle string `yaml:"styling_help_title"`
+	// MarkdownHelpHidden lists label prefixes of help rows that Markdown files hide.
+	MarkdownHelpHidden []string `yaml:"markdown_help_hidden"`
+	// StyleRefusedNotice is the status shown when a Markdown edit would not read back.
+	StyleRefusedNotice string `yaml:"style_refused_notice"`
+	// StyleNeedsSelectionNotice is the status shown for a Markdown style key with no selection.
+	StyleNeedsSelectionNotice string `yaml:"style_needs_selection_notice"`
 }
 
 func (t FileTypesDefaults) validate() error {
@@ -458,6 +464,9 @@ func (t FileTypesDefaults) validate() error {
 	}
 	if t.StylingHelpTitle == "" {
 		return fmt.Errorf("rich_text_edit.file_types.styling_help_title must not be empty")
+	}
+	if t.StyleRefusedNotice == "" || t.StyleNeedsSelectionNotice == "" {
+		return fmt.Errorf("rich_text_edit.file_types style notices must not be empty")
 	}
 	for _, group := range []struct {
 		name string

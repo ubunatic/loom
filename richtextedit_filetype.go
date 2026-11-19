@@ -147,13 +147,27 @@ func (e *RichTextEdit) saveFormat() richFileFormat {
 	return richFileFormat{finalNewline: SpeccedDefaults.RichTextEdit.FinalNewline}
 }
 
+// markdownFile reports whether the document is a Markdown file.
+func (e *RichTextEdit) markdownFile() bool { return e.fileType == richFileMarkdown }
+
+// StyleNotice returns why the last style key or edit was refused in a Markdown
+// file, or "" when nothing was refused since the last key.
+func (e *RichTextEdit) StyleNotice() string { return e.styleNotice }
+
 // popoverActionVisible reports whether the format popover lists the action at
-// index in richPopoverActions. Text files list only the menu.
+// index in richPopoverActions. Styled files list every action, Markdown lists
+// the text styles and the menu, and plain files list only the menu.
 func (e *RichTextEdit) popoverActionVisible(index int) bool {
 	if index < 0 || index >= len(richPopoverActions) {
 		return false
 	}
-	return e.styledFile() || richPopoverActions[index] == "Hamburger"
+	switch richPopoverActions[index] {
+	case "Hamburger":
+		return true
+	case "B", "I", "U", "S":
+		return e.styledFile() || e.markdownFile()
+	}
+	return e.styledFile()
 }
 
 // popoverVisibleActions returns the listed action indices in bar order.
@@ -177,17 +191,34 @@ func (e *RichTextEdit) firstPopoverAction() int {
 	return 0
 }
 
-// isStyleKey reports keys that apply a style or enter box drawing: bold, italic,
-// underline, the box binding, and Tab with a selection (italic).
+// isStyleKey reports keys that apply a style or enter box drawing: the box
+// binding and the text styles.
 func (e *RichTextEdit) isStyleKey(key KeyEvent) bool {
+	return key.Is(SpeccedDefaults.Editor.HotkeyBoxBinding) || e.isTextStyleKey(key)
+}
+
+// isTextStyleKey reports keys that apply a text style: bold, italic, underline,
+// and Tab with a selection (italic).
+func (e *RichTextEdit) isTextStyleKey(key KeyEvent) bool {
 	defs := SpeccedDefaults.RichTextEdit
 	switch {
-	case key.Is(SpeccedDefaults.Editor.HotkeyBoxBinding):
-		return true
 	case key.Is(defs.Bindings["bold"]...), key.Is(defs.Bindings["italic"]...), key.Is(defs.Bindings["underline"]...):
 		return true
 	case key.Is(defs.Bindings["tab"]...):
 		return e.HasSelection
+	}
+	return false
+}
+
+// styleKeyApplies reports whether a style key acts on this file. Styled files
+// act on every style key, Markdown files on the text styles only (box and colour
+// stay ANSI), and plain files on none.
+func (e *RichTextEdit) styleKeyApplies(key KeyEvent) bool {
+	switch {
+	case e.styledFile():
+		return e.isStyleKey(key)
+	case e.markdownFile():
+		return e.isTextStyleKey(key)
 	}
 	return false
 }

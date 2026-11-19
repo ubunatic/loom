@@ -312,3 +312,41 @@ func markdownCloser(token string) string {
 	}
 	return token
 }
+
+// markdownDocumentReadsBack reports whether a Markdown document saves and loads
+// with the same styles. Each styled line must read back on its own, and must not
+// sit in or open a fenced code block, where styles do not load. Plain lines
+// always save verbatim, so they are not checked.
+func markdownDocumentReadsBack(lines []RichLine) bool {
+	var fence byte
+	fenceLen := 0
+	for _, line := range lines {
+		c, n, bare := markdownFenceLine(markdownLineText(line))
+		inFence := fence != 0 || n > 0
+		switch {
+		case fence != 0:
+			if c == fence && n >= fenceLen && bare {
+				fence = 0
+			}
+		case n > 0:
+			fence, fenceLen = c, n
+		}
+		if !markdownStyled(line) {
+			continue
+		}
+		if inFence || !markdownSubsetStable(line.Spans) {
+			return false
+		}
+	}
+	return true
+}
+
+// markdownStyled reports whether any span of line has a Markdown style marker.
+func markdownStyled(line RichLine) bool {
+	for _, span := range line.Spans {
+		if len(markdownTokens(span.Style)) > 0 {
+			return true
+		}
+	}
+	return false
+}

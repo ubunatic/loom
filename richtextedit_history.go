@@ -47,6 +47,12 @@ func (e *RichTextEdit) mutate(typing, boundary bool, edit func()) {
 	if reflect.DeepEqual(before.lines, e.Document.Lines) {
 		return
 	}
+	if e.markdownFile() && !markdownDocumentReadsBack(e.Document.Lines) {
+		// Refuse rather than save text that would load differently (issue 488 M2).
+		e.restore(before)
+		e.styleNotice = SpeccedDefaults.RichTextEdit.FileTypes.StyleRefusedNotice
+		return
+	}
 	e.revalidateBoxSelection()
 	e.redoStack = nil
 	if !(typing && e.typingRun) {

@@ -512,6 +512,12 @@ rich_text_edit:
     tab_stop: 8
     # Help section that lists colour, box and style keys; text files hide it.
     styling_help_title: "Formatting"
+    # Label prefixes of help rows a Markdown file hides: colour and drawing.
+    markdown_help_hidden: ["Color picker:", "While drawing:"]
+    # Status shown when a Markdown edit would not save and load unchanged.
+    style_refused_notice: "Edit refused: Markdown would not read back the same text"
+    # Status shown when a Markdown style key has no selection to style.
+    style_needs_selection_notice: "Select text first: Markdown styles apply to a selection"
   view_label: "View"
   edit_label: "Edit"
   untitled_name: "Untitled"
