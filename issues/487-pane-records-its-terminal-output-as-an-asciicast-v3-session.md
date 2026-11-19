@@ -157,6 +157,22 @@ review and the haiku:high reviewer (r487m1) both found the API scope clean and t
 diffusion correct.
 
 ### M2 — Pane wiring
+**M2 plan decisions (host, 2026-11-19), from the d487 plan:**
+- **ZWJ probe not recorded.** `measure.DetectZWJMode` writes to an `*os.File`. The gap is
+  documented, so no probe flash appears in playback.
+- **Write first, then record.** `p.write` writes to the tty and records only the `n` bytes
+  the tty accepted.
+- The DSR query in `queryCursorKeep` is recorded. The writes in `New` and in `queryCursor` are
+  not (no Pane exists yet).
+- **Run always emits one `r` event at start** with the current terminal size, even when the
+  size is unchanged. This replaces "only if changed", so a resize between the header and
+  `SetRecorder` cannot be missed. Dedupe applies after that.
+- **M1 gap:** `testdata/api/asciicast.txt` is missing, so `TestPublicAPI` is red. One extra run
+  of `go test ./internal/apitest -update` is approved to write the asciicast and loom
+  snapshots. The host reviews both.
+- Approved extra test: `TestRecordingCoversEveryTTYWrite` (master bytes == recorded bytes).
+- Do not use `drainPTY`, which sleeps (issue 480). Use a blocking reader instead.
+
 **Pre-Work / Required Refinements (from the M1 review), done first in a separate commit:**
 1. **UTF-8 carry** (decision: carry, not just document). `Output` keeps an incomplete
    trailing UTF-8 sequence (at most 3 bytes) and prepends it to the next `Output`. Invalid
