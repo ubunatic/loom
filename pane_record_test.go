@@ -218,10 +218,17 @@ func (w recordTestWidget) ConsumeKey(e KeyEvent) EventResult {
 	return Ignored()
 }
 
-// newRecordedPane returns a Pane on a fresh pty sized width x height, recording
-// to rec, and the pty tap. The pane sits at row 5 with 10 rows, which fits every
-// test terminal, so its frames start with ESC[5;1H.
+// newRecordedPane returns an inline Pane on a fresh pty sized width x height,
+// recording to rec, and the pty tap. The pane sits at row 5 with 10 rows, which
+// fits every test terminal, so its frames start with ESC[5;1H.
 func newRecordedPane(t *testing.T, width, height int, rec Recorder) (*Pane, *os.File, *ptyTap) {
+	t.Helper()
+	return newRecordedPaneIn(t, width, height, rec, ScreenInline)
+}
+
+// newRecordedPaneIn is newRecordedPane in the given layout. An inline pane sets
+// InlineOnly, so auto full screen cannot move it to the alternate screen.
+func newRecordedPaneIn(t *testing.T, width, height int, rec Recorder, mode ScreenMode) (*Pane, *os.File, *ptyTap) {
 	t.Helper()
 	master, slave := openPTY(t)
 	setPTYSize(t, master, width, height)
@@ -233,10 +240,24 @@ func newRecordedPane(t *testing.T, width, height int, rec Recorder) (*Pane, *os.
 		wantRows:           10,
 		cols:               width,
 		ResizeConfig:       DefaultResizeConfig(),
+		InlineOnly:         mode == ScreenInline,
 		WidthGuardDuration: 30 * time.Millisecond,
 	}
+	p.SetScreenMode(mode)
 	p.SetRecorder(rec)
 	return p, master, tapPTY(master)
+}
+
+// layouts are the pane kinds the recording tests pin. Each has its own first
+// frame cursor move and its own reset at close.
+var layouts = []struct {
+	name  string
+	mode  ScreenMode
+	frame string // the cursor move that starts a frame
+	reset string // what close writes last
+}{
+	{name: "inline", mode: ScreenInline, frame: "\x1b[5;1H", reset: terminal.Reset(false)},
+	{name: "alt", mode: ScreenAlt, frame: "\x1b[1;1H", reset: terminal.Reset(true)},
 }
 
 // startRun runs p with w on its own goroutine and returns the Run result.
@@ -298,16 +319,27 @@ func TestRecordRunStartResize(t *testing.T) {
 	waitRun(t, errc)
 }
 
-// TestRecordFrameCarriesCursorMove: a frame starts with a cursor move to the
-// pane's first row.
+// TestRecordFrameCarriesCursorMove: the first frame starts with a cursor move to
+// the pane's first row. The first move in the stream is the frame's own, so it
+// is checked against the first frame text, not against any earlier output.
 func TestRecordFrameCarriesCursorMove(t *testing.T) {
-	rec := newMemRecorder()
-	p, master, _ := newRecordedPane(t, 80, 24, rec)
-	errc := startRun(p, recordTestWidget{})
+	for _, l := range layouts {
+		t.Run(l.name, func(t *testing.T) {
+			rec := newMemRecorder()
+			p, master, _ := newRecordedPaneIn(t, 80, 24, rec, l.mode)
+			errc := startRun(p, recordTestWidget{})
 
-	rec.await(t, "a frame with ESC[5;1H", hasOutput("\x1b[5;1H"))
-	sendKey(t, master, "q")
-	waitRun(t, errc)
+			rec.await(t, "a frame", hasOutput("cols 80"))
+			sendKey(t, master, "q")
+			waitRun(t, errc)
+			p.Close()
+			out := rec.output()
+			move, text := strings.Index(out, l.frame), strings.Index(out, "cols 80")
+			if move < 0 || move > text {
+				t.Errorf("first frame text at %d is not preceded by %q", text, l.frame)
+			}
+		})
+	}
 }
 
 // TestRecordAltScreen: the enter and leave sequences for the alternate screen
@@ -371,26 +403,29 @@ func TestRecordResizeOnce(t *testing.T) {
 	}
 }
 
-// TestRecordCloseWritesCaptured: the reset written at close reaches the recorder.
+// TestRecordCloseWritesCaptured: the reset written at close reaches the recorder,
+// exactly as terminal.Restore writes it for the pane's layout. Only the alt
+// layout enters the alternate screen.
 func TestRecordCloseWritesCaptured(t *testing.T) {
-	rec := newMemRecorder()
-	p, master, _ := newRecordedPane(t, 80, 24, rec)
-	errc := startRun(p, recordTestWidget{})
+	for _, l := range layouts {
+		t.Run(l.name, func(t *testing.T) {
+			rec := newMemRecorder()
+			p, master, _ := newRecordedPaneIn(t, 80, 24, rec, l.mode)
+			errc := startRun(p, recordTestWidget{})
 
-	rec.await(t, "a frame", hasOutput("cols 80"))
-	sendKey(t, master, "q")
-	waitRun(t, errc)
-	p.Close()
-	if out := rec.output(); !endsWithReset(out) {
-		t.Errorf("recorded output ends %q, want a terminal reset", out[max(0, len(out)-40):])
+			rec.await(t, "a frame", hasOutput("cols 80"))
+			sendKey(t, master, "q")
+			waitRun(t, errc)
+			p.Close()
+			out := rec.output()
+			if !strings.HasSuffix(out, l.reset) {
+				t.Errorf("recorded output ends %q, want exactly the reset %q", out[max(0, len(out)-40):], l.reset)
+			}
+			if entered := strings.Contains(out, "\x1b[?1049h"); entered != (l.mode == ScreenAlt) {
+				t.Errorf("alternate screen entered = %v, want %v", entered, l.mode == ScreenAlt)
+			}
+		})
 	}
-}
-
-// endsWithReset reports whether out ends with the reset that close writes.
-// Close hands the pane's alt-screen state to terminal.Restore, so the tail is
-// Reset(true) while the pane is still on the alternate screen, else Reset(false).
-func endsWithReset(out string) bool {
-	return strings.HasSuffix(out, terminal.Reset(false)) || strings.HasSuffix(out, terminal.Reset(true))
 }
 
 // TestRecordSlowRecorderEndsRun: a recorder that blocks on Output delays the
@@ -429,36 +464,39 @@ func TestSetRecorderWhileRunningIsNoop(t *testing.T) {
 	if n := len(second.snapshot()); n != 0 {
 		t.Errorf("second recorder got %d events, want 0", n)
 	}
-	if out := first.output(); !endsWithReset(out) {
+	if out := first.output(); !strings.HasSuffix(out, terminal.Reset(false)) {
 		t.Errorf("first recorder stopped receiving output; it ends %q", out[max(0, len(out)-40):])
 	}
 }
 
 // TestRecordingCoversEveryTTYWrite: every byte the pane writes is recorded, in
-// order. The alternate screen, mouse mode, a resize and close all write.
+// order, in both layouts. Mouse mode, a resize and close all write.
 func TestRecordingCoversEveryTTYWrite(t *testing.T) {
-	rec := newMemRecorder()
-	p, master, tap := newRecordedPane(t, 80, 24, rec)
-	p.ResizeConfig.AltScreen = true
-	p.EnableMouseClicks()
-	errc := startRun(p, recordTestWidget{})
+	for _, l := range layouts {
+		t.Run(l.name, func(t *testing.T) {
+			rec := newMemRecorder()
+			p, master, tap := newRecordedPaneIn(t, 80, 24, rec, l.mode)
+			p.EnableMouseClicks()
+			errc := startRun(p, recordTestWidget{})
 
-	rec.await(t, "a frame in the alternate screen", hasOutput("cols 80"))
-	setPTYSize(t, master, 100, 30)
-	rec.await(t, "a frame at 100 columns", hasOutput("cols 100"))
-	sendKey(t, master, "q")
-	waitRun(t, errc)
-	p.Close()
+			rec.await(t, "a frame", hasOutput("cols 80"))
+			setPTYSize(t, master, 100, 30)
+			rec.await(t, "a frame at 100 columns", hasOutput("cols 100"))
+			sendKey(t, master, "q")
+			waitRun(t, errc)
+			p.Close()
 
-	// Close makes the master read EOF once the buffered bytes are drained, so
-	// the tap holds the whole stream.
-	waitCond(t, tap.notify, "the pty to reach EOF", func() bool {
-		tap.mu.Lock()
-		defer tap.mu.Unlock()
-		return tap.eof
-	})
-	if got, want := tap.bytes(), rec.output(); got != want {
-		t.Errorf("the terminal received %d bytes, the recorder %d; the streams differ", len(got), len(want))
+			// Close makes the master read EOF once the buffered bytes are drained,
+			// so the tap holds the whole stream.
+			waitCond(t, tap.notify, "the pty to reach EOF", func() bool {
+				tap.mu.Lock()
+				defer tap.mu.Unlock()
+				return tap.eof
+			})
+			if got, want := tap.bytes(), rec.output(); got != want {
+				t.Errorf("the terminal received %d bytes, the recorder %d; the streams differ", len(got), len(want))
+			}
+		})
 	}
 }
 
