@@ -102,6 +102,7 @@ func NewRichTextEditFromFileWith(path string, opts MarkupOptions) (*RichTextEdit
 	doc := &RichDocument{}
 	fileType := richFileTypeForPath(path)
 	var format richFileFormat
+	var source []markdownSourceLine
 	data, err := os.ReadFile(path)
 	switch {
 	case err == nil && fileType == richFileTUI:
@@ -109,7 +110,9 @@ func NewRichTextEditFromFileWith(path string, opts MarkupOptions) (*RichTextEdit
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
-	case err == nil && (fileType == richFileMarkdown || fileType == richFilePlain):
+	case err == nil && fileType == richFileMarkdown:
+		*doc, format, source = richDocumentFromMarkdown(string(data))
+	case err == nil && fileType == richFilePlain:
 		*doc, format = richDocumentFromText(string(data))
 	case err == nil:
 		doc.FromANSI(string(data))
@@ -124,6 +127,7 @@ func NewRichTextEditFromFileWith(path string, opts MarkupOptions) (*RichTextEdit
 	edit.ShowFileBar = true
 	edit.fileType = fileType
 	edit.fileFormat = format
+	edit.markdownSource = source
 	edit.notifiedState = edit.DocState()
 	return edit, nil
 }
@@ -151,6 +155,7 @@ func (e *RichTextEdit) Close() {
 	e.Document = &RichDocument{Lines: []RichLine{{}}}
 	e.FilePath = ""
 	e.fileType, e.fileFormat = richFileANSI, richFileFormat{}
+	e.markdownSource = nil
 	e.LastSaveError = nil
 	e.Cursor = RichPosition{}
 	e.ClearSelection()
@@ -188,6 +193,7 @@ func (e *RichTextEdit) SaveAs(path string) error {
 	format := e.saveFormat()
 	var data []byte
 	var err error
+	var source []markdownSourceLine
 	switch {
 	case e.SerializeDocument != nil:
 		data, err = e.SerializeDocument(e.Document)
@@ -203,6 +209,9 @@ func (e *RichTextEdit) SaveAs(path string) error {
 			text += "\n"
 		}
 		data = []byte(text)
+	case target == richFileMarkdown:
+		text, lines := markdownFileBytes(e.Document, format, e.markdownSource)
+		data, source = []byte(text), lines
 	default:
 		data = []byte(richTextFileBytes(e.Document, format))
 	}
@@ -212,6 +221,7 @@ func (e *RichTextEdit) SaveAs(path string) error {
 	}
 	e.FilePath = path
 	e.fileType, e.fileFormat = target, format
+	e.markdownSource = source
 	e.LastSaveError = nil
 	e.savedDocument = cloneRichDocumentLines(e.Document)
 	return nil

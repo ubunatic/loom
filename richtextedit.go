@@ -118,6 +118,9 @@ type RichTextEdit struct {
 	// last saved to; they set which styles and menu items are offered.
 	fileType   richFileType
 	fileFormat richFileFormat
+	// markdownSource holds the lines of the last loaded or saved Markdown file,
+	// so untouched lines save byte for byte. It is empty for other documents.
+	markdownSource []markdownSourceLine
 }
 
 // NewRichTextEdit creates a rich text view for doc. A nil document is treated

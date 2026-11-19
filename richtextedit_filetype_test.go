@@ -63,9 +63,27 @@ func TestRichTextEditTextFilesKeepLineEndingsAndFinalNewline(t *testing.T) {
 	}
 }
 
-func TestRichTextEditSaveAsTextFileWritesNoStyles(t *testing.T) {
+// Markdown saves its subset as markup and drops colour, which Markdown cannot hold.
+func TestRichTextEditSaveAsMarkdownWritesMarkupNotColour(t *testing.T) {
 	doc := &RichDocument{Lines: []RichLine{{Spans: []RichSpan{{Text: "hi", Style: Style{Bold: true, FG: ColorIndex(1)}}}}}}
-	for _, name := range []string{"out.md", "out.go", "out.rtf"} {
+	for _, name := range []string{"out.md", "out.rtf"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), name)
+			edit := NewRichTextEdit(doc)
+			if err := edit.SaveAs(path); err != nil {
+				t.Fatal(err)
+			}
+			if data, _ := os.ReadFile(path); string(data) != "**hi**\n" {
+				t.Fatalf("saved %q, want markup %q", data, "**hi**\n")
+			}
+		})
+	}
+}
+
+// Plain files save visible text only: no markers, no colour.
+func TestRichTextEditSaveAsPlainWritesNoStyles(t *testing.T) {
+	doc := &RichDocument{Lines: []RichLine{{Spans: []RichSpan{{Text: "hi", Style: Style{Bold: true, FG: ColorIndex(1)}}}}}}
+	for _, name := range []string{"out.go", "out.yaml"} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), name)
 			edit := NewRichTextEdit(doc)

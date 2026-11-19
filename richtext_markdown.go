@@ -24,10 +24,7 @@ type markdownOpen struct {
 func markdownRenderLine(raw string) RichLine {
 	spans, ok := markdownParseLine(raw)
 	if !ok || !markdownSameSpans(spans, markdownReparse(spans)) {
-		if raw == "" {
-			return RichLine{}
-		}
-		return RichLine{Spans: []RichSpan{{Text: raw}}}
+		return markdownPlainLine(raw)
 	}
 	return RichLine{Spans: spans}
 }

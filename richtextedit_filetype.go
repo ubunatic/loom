@@ -18,7 +18,8 @@ const (
 	// richFileTUI is styled text saved as bracket markup (.tui).
 	richFileTUI
 	// richFileMarkdown is text with the Markdown subset (.md, .markdown, .txt,
-	// unknown extensions). Until the subset is rendered it behaves like plain.
+	// unknown extensions). Lines render with the subset and save back byte for
+	// byte unless edited.
 	richFileMarkdown
 	// richFilePlain is text with no rendering and no styling (code and data files).
 	richFilePlain
