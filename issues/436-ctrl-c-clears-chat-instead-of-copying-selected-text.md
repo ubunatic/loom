@@ -1,6 +1,6 @@
 # 436 — Ctrl+C clears chat instead of copying selected text
 
-**Status**: Open
+**Status**: Closed — Fixed in loom by 9a8c72c9: TextEntry Ctrl+C with a selection copies (internal clip + OSC 52) and is consumed, without one it is Ignored for the host (text_entry.go:532-541); pinned by TestTextEntryHasSelectionHostCopyRouting, TestTextEntrySelectAllCopyAndNoSelectionCopyIgnored, TestTextEntryClipboardIsWiredLikePaneBinding and gallery TestTextEntryDemoCtrlCPolicy (host run 2026-11-20, all PASS); taia-side clear fixed in taia per owner
 **Priority**: P1 (High)
 **Severity**: Major
 **Category**: Bug
