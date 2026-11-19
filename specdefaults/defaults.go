@@ -443,6 +443,9 @@ type FileTypesDefaults struct {
 	Plain        []string `yaml:"plain"`
 	PlainNames   []string `yaml:"plain_names"`
 	ControlGlyph string   `yaml:"control_glyph"`
+	// StylingHelpTitle names the help section that lists colour, box and
+	// style keys; text files hide it.
+	StylingHelpTitle string `yaml:"styling_help_title"`
 }
 
 func (t FileTypesDefaults) validate() error {
@@ -450,6 +453,9 @@ func (t FileTypesDefaults) validate() error {
 	case "ansi", "tui", "markdown", "plain":
 	default:
 		return fmt.Errorf("rich_text_edit.file_types.default must be ansi, tui, markdown or plain")
+	}
+	if t.StylingHelpTitle == "" {
+		return fmt.Errorf("rich_text_edit.file_types.styling_help_title must not be empty")
 	}
 	for _, group := range []struct {
 		name string

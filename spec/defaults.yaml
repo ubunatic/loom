@@ -508,6 +508,8 @@ rich_text_edit:
     plain: [".go", ".py", ".sh", ".bash", ".fish", ".js", ".ts", ".json", ".yaml", ".yml", ".toml", ".ini", ".conf", ".xml", ".html", ".css", ".c", ".h", ".rs", ".zig", ".mod", ".sum"]
     plain_names: ["Makefile", "Dockerfile"]
     control_glyph: "▯"
+    # Help section that lists colour, box and style keys; text files hide it.
+    styling_help_title: "Formatting"
   view_label: "View"
   edit_label: "Edit"
   untitled_name: "Untitled"
@@ -602,18 +604,18 @@ rich_text_edit:
         - {keys: ["ctrl-v", "shift-insert"], label: "Paste"}
         - {keys: ["ctrl-z"], label: "Undo"}
         - {keys: ["ctrl-y", "ctrl-r", "ctrl-shift-z"], label: "Redo"}
-        - {keys: ["enter", "space", "left", "right", "down", "up", "home", "esc", "ctrl-space"], label: "Color picker: Up/Down rows keep column; Left/Right colors; Right from last FG swatch focuses Faint; Space toggles Faint or applies color; Enter toggles/applies and closes; other row keeps applied color; Esc closes; Ctrl+Space closes picker and bar; Tab moves focus"}
     - title: "Formatting"
       entries:
         - {keys: ["ctrl-b"], label: "Bold"}
         - {keys: ["tab", "ctrl-i"], label: "Italic (selected text)"}
         - {keys: ["ctrl-u"], label: "Underline"}
         - {keys: ["ctrl-space"], label: "Formatting popover (opens focused at B; Up/Down enters auto-shown bar; either arrow closes a focused bar; closing clears selection; plain Left/Right collapse selection; b/B, i/I, u/U, s/S; f/F Frame; l/L Link disabled; Enter applies; ≡ Select all keeps its selection; Esc closes)"}
+        - {keys: ["enter", "space", "left", "right", "down", "up", "home", "esc", "ctrl-space"], label: "Color picker: Up/Down rows keep column; Left/Right colors; Right from last FG swatch focuses Faint; Space toggles Faint or applies color; Enter toggles/applies and closes; other row keeps applied color; Esc closes; Ctrl+Space closes picker and bar; Tab moves focus"}
+        - {cap: "←↑↓→", label: "While drawing: draw connected lines; Enter or Esc finishes"}
     - title: "Modes and boxes"
       entries:
         - {keys: ["f7"], label: "Toggle View/Edit"}
         - {keys: ["ctrl-d"], label: "Box selection, or toggle box drawing"}
-        - {cap: "←↑↓→", label: "While drawing: draw connected lines; Enter or Esc finishes"}
     - title: "Save as dialog"
       entries:
         - {keys: ["tab", "shift-tab"], label: "Switch between search and filename"}

@@ -133,6 +133,10 @@ func (e *RichTextEdit) styledFile() bool {
 	return e.fileType == richFileANSI || e.fileType == richFileTUI
 }
 
+// StyledFile reports whether the file keeps colour and box styling (ansi and
+// tui files). Text files show no colour, box or formatting items.
+func (e *RichTextEdit) StyledFile() bool { return e.styledFile() }
+
 // saveFormat returns the line-ending state for a save. A document loaded from a
 // text file keeps that state; otherwise the spec final_newline setting applies.
 func (e *RichTextEdit) saveFormat() richFileFormat {

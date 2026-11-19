@@ -3,7 +3,10 @@
 
 package loom
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 type richTextEditHelp struct {
 	sections  []HelpSection
@@ -20,6 +23,31 @@ func richTextEditHelpSections(extra []HelpSection) []HelpSection {
 
 func newRichTextEditHelp(extra []HelpSection) *richTextEditHelp {
 	return &richTextEditHelp{sections: richTextEditHelpSections(extra)}
+}
+
+// textFileHelpSections drops the styling section and every row bound to the box
+// key, for text files where those keys do nothing (issue 488 M1 fix-up). Other
+// rows keep their order, and a section left empty disappears.
+func textFileHelpSections(sections []HelpSection) []HelpSection {
+	styling := SpeccedDefaults.RichTextEdit.FileTypes.StylingHelpTitle
+	box := SpeccedDefaults.Editor.HotkeyBoxBinding
+	var out []HelpSection
+	for _, section := range sections {
+		if section.Title == styling {
+			continue
+		}
+		var entries []HelpEntry
+		for _, entry := range section.Entries {
+			if !slices.Contains(entry.Keys, box) {
+				entries = append(entries, entry)
+			}
+		}
+		if len(entries) > 0 {
+			section.Entries = entries
+			out = append(out, section)
+		}
+	}
+	return out
 }
 
 // plainLines returns the table as plain text at the given width.

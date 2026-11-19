@@ -53,7 +53,11 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 		e.ensureFileBar()
 		e.fileBar.menu.Open = false
 		e.fileBar.menu.SetFocus(false)
-		e.helpPopup = NewPopup(SpeccedDefaults.RichTextEdit.HelpTitle, newRichTextEditHelp(e.helpSections))
+		help := newRichTextEditHelp(e.helpSections)
+		if !e.styledFile() {
+			help.sections = textFileHelpSections(help.sections)
+		}
+		e.helpPopup = NewPopup(SpeccedDefaults.RichTextEdit.HelpTitle, help)
 		return Handled()
 	}
 	if key.Is(SpeccedDefaults.RichTextEdit.HotkeyQuitBinding) {

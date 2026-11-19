@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -253,6 +254,12 @@ func (v *editView) hotkeyBar() *loom.HintBar {
 		}},
 	}
 
+	if !v.edit.StyledFile() {
+		// Text files have no box mode, so the box hint is not shown (issue 488 M1).
+		entries = slices.DeleteFunc(entries, func(entry loom.HintEntry) bool {
+			return entry.Binding == editorDefs.HotkeyBoxBinding
+		})
+	}
 	bar := &loom.HintBar{Entries: entries, Style: style}
 	return bar
 }
