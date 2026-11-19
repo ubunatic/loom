@@ -191,3 +191,23 @@ the suspect packages separates sandbox failures from regressions.
 ### M2 Pre-Work (after fix-up)
 - Tabs: text files render a tab as one space; Go files and Makefiles use tabs. Render tabs to
   the next tab stop (width from spec), with cursor and selection following the same cells.
+
+### M1 fix-up round 2 (host `make test` on the uncommitted fix-up, 2026-11-19)
+Only baseline failures plus these remain:
+1. **Revert the extra reset** (host wording error in item 3): `ToANSI` must not emit a reset
+   when the style is already default. `a ESC[0m b` stays as it was (`richtext_ansi_test.go:63`
+   back to `"\x1b[38;2;1;2;3ma\x1b[0mb"`); restore the end-state check (`current != Style{}`).
+   Contract for `assertANSIResetContract`: (a) never two resets with no text between them;
+   (b) a line whose last non-empty span is styled ends with one reset; (c) a line whose last
+   non-empty span is plain does not end with a reset; (d) an unstyled line has no reset;
+   (e) no line is only a reset. Every line break is reached in the default state.
+2. `TestEditMarkdownStyleKeysDoNothing`: `modal` is read before the first draw, but drawing a
+   selection opens the popover. Draw once before taking `before`/`modal`, then assert as now.
+3. `TestEditTextFileHelpHidesFormatting`: help on a `.md` still shows "Formatting"; check
+   whether the help popup path reads the gated help text, then fix the code, not the test.
+4. API snapshot: regenerate; `StyledFile()` is accepted as a new exported method (needed by
+   `internal/editor` for hints). Report the snapshot diff.
+Test runs: the worker's quota hook still applies there (the owner's disable has no session
+id). Each run needs a source change since the last one, so make all code changes first, then
+run once: `go test . ./internal/editor && go test ./internal/apitest -update` in one command.
+The host runs the full suite afterwards. Commit when that run is green.
