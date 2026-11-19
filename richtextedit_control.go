@@ -29,6 +29,17 @@ func richClusters(text string) []string {
 	return append(out, measure.Clusters(text[start:])...)
 }
 
+// richTextCellWidth returns the cells text is drawn at: each control rune takes
+// its glyph width, which measure.StringWidth does not count (issue 488 M1).
+func richTextCellWidth(text string) int {
+	width := 0
+	for _, cluster := range richClusters(text) {
+		_, w := richClusterDisplay(cluster)
+		width += w
+	}
+	return width
+}
+
 // richClusterDisplay returns the text drawn for a cluster and its cell width.
 // A control rune is drawn as the spec control glyph; a tab takes one space cell.
 func richClusterDisplay(cluster string) (string, int) {

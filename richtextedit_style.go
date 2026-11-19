@@ -3,8 +3,6 @@
 
 package loom
 
-import "ubunatic.com/loom/measure"
-
 func (e *RichTextEdit) openPopoverColorPicker() {
 	style := e.ActiveStyle
 	if e.HasSelection {
@@ -14,7 +12,7 @@ func (e *RichTextEdit) openPopoverColorPicker() {
 		line := lines[from.Line]
 		column := richLineColumn(line, from.Offset)
 		for _, span := range line.Spans {
-			width := measure.StringWidth(span.Text)
+			width := richTextCellWidth(span.Text)
 			if column < width {
 				style = span.Style
 				break

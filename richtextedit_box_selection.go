@@ -3,8 +3,6 @@
 
 package loom
 
-import "ubunatic.com/loom/measure"
-
 type richBoxSlice struct {
 	line       int
 	start, end int
@@ -162,7 +160,7 @@ func richBoxHasArms(lines []RichLine, row, col int, required BoxArms) bool {
 func richBoxCell(line RichLine, col int) string {
 	for _, unit := range richLineUnits(line) {
 		start := richLineColumn(line, unit.start)
-		width := measure.StringWidth(unit.text)
+		width := richTextCellWidth(unit.text)
 		if col >= start && col < start+width {
 			if unit.pill || width != 1 {
 				return ""

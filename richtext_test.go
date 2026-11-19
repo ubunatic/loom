@@ -44,8 +44,60 @@ func TestRichDocumentANSIStyleRoundTrip(t *testing.T) {
 	if len(parsed.Lines[0].Spans) != 2 || parsed.Lines[0].Spans[1].Style != original.Lines[0].Spans[1].Style {
 		t.Fatalf("styled spans did not round trip: %#v", parsed.Lines[0].Spans)
 	}
-	if !strings.HasSuffix(original.ToANSI(), "\x1b[0m") {
-		t.Fatal("ANSI output must end with a style reset")
+	assertANSIResetContract(t, original)
+
+	var mixed RichDocument
+	mixed.FromANSI("\x1b[1mbold\x1b[0m tail\nplain")
+	assertANSIResetContract(t, mixed)
+}
+
+// assertANSIResetContract checks each serialized line (issue 488 M1):
+// (a) no two resets sit with no text between them;
+// (b) a line whose last non-empty span is styled ends with one reset;
+// (c) a line whose last non-empty span is plain does not end with a reset;
+// (d) an unstyled line has no reset;
+// (e) no line is only a reset.
+// Every line break is reached in the default state.
+func assertANSIResetContract(t *testing.T, doc RichDocument) {
+	t.Helper()
+	const reset = "\x1b[0m"
+	lines := strings.Split(doc.ToANSI(), "\n")
+	if len(lines) != len(doc.Lines) {
+		t.Fatalf("ANSI output has %d lines, want %d: %q", len(lines), len(doc.Lines), lines)
+	}
+	for i, line := range doc.Lines {
+		out := lines[i]
+		if out == reset {
+			t.Fatalf("line %d is only a reset: %q", i, out)
+		}
+		if strings.Contains(out, reset+reset) {
+			t.Fatalf("line %d has two resets with no text between: %q", i, out)
+		}
+		var last RichSpan
+		anyStyled := false
+		for _, span := range line.Spans {
+			if span.Text == "" {
+				continue
+			}
+			last = span
+			if span.Style != (Style{}) {
+				anyStyled = true
+			}
+		}
+		switch {
+		case !anyStyled:
+			if strings.Contains(out, reset) {
+				t.Fatalf("unstyled line %d contains a reset: %q", i, out)
+			}
+		case last.Style != (Style{}):
+			if !strings.HasSuffix(out, reset) {
+				t.Fatalf("line %d ends in a styled span and must end with one reset: %q", i, out)
+			}
+		default:
+			if strings.HasSuffix(out, reset) {
+				t.Fatalf("line %d ends in a plain span and must not end with a reset: %q", i, out)
+			}
+		}
 	}
 }
 
