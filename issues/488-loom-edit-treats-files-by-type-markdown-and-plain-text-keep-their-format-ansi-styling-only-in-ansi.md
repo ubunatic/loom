@@ -227,3 +227,24 @@ Owner check pending with files in `.harnez/scratch/488-m1/` (originals in `orig/
   styled text before each line break, and a line ending in plain text has none.
 
 Note: fix-up commits were re-authored before publishing (worker had set a private author email); hashes above are the rewritten ones.
+
+## M2 plan review (host, 2026-11-20): decisions 13-19
+13. **LCS instead of multiset** for matching unchanged lines (dev's finding: a multiset can
+    swap `<u>x</u>`/`<ins>x</ins>` twins). Common prefix/suffix trim, multiset fallback above a
+    size cap. Supersedes the "multiset" wording in Decision 2.
+14. **Inline markers inside block lines render** (`# **Title**`, `- *item*`); the block prefix
+    stays visible text. This is what Decision 3 meant.
+15. `***x***` is bold+italic. Strike stays menu-only (no new key binding).
+16. **Tab stop 8** from spec (`file_types.tab_stop`), terminal and gofmt convention.
+17. **No clear-style entry in 488.** Ticket 265 (open) owns the clear-style popover button for
+    all types; drop "clear style" from Decision 5 here.
+18. **Backslash escapes are parsed, not a plain-line trigger** (amends Decision 3): `\*`, `\~`,
+    `\<`, `\\` render as the literal character. When an *edited* line holds styles, the
+    canonical writer escapes literal marker characters in its text, so `**bold**` followed by a
+    typed `*` saves as `**bold**\*`. An edited line with no styles is written verbatim (no
+    escaping). Unedited lines stay byte-identical regardless (Decision 2).
+19. If a styled edited line still fails the parse→serialize→parse check, refuse the style
+    action that caused it and show a status message; never drop or silently rewrite text.
+Accepted: M1 tests `TestEditMarkdownPopoverShowsOnlyMenu` and
+`TestEditMarkdownStyleKeysDoNothing` are rewritten for M2 behaviour (ctrl-d and colours still
+do nothing on `.md`; `plain` keeps the M1 assertions in a separate test).
