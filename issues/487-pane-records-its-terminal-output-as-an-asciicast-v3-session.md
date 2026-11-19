@@ -251,3 +251,37 @@ Write set: `docs/Recording.md` (new), a README pointer, `examples/record/main.go
   is not recorded, and redaction being out of scope.
 - Canary, done by the host: `asciinema play` 3.2.1 plays the example's file. Measure bytes
   per minute. Play in a terminal of a different size.
+
+**M3 delivered (playback check, docs, example):** pre-work commits `21cd6652`, `1159b3a1` and
+`e16f73fb`, then `f61a2abb`. The developer's quota run `go test -race ./asciicast/ .` passed
+(root 30.9s). The host ran a live check in a scripted pty (100x30, two markers, a resize to
+90x25, then `q`). The cast had the header, then `r 100x30` as the first event, the frames,
+`m` x2, `r 90x25`, the restore and `x 0`. The file mode was 0600 and the size 10 KB for
+about 3.5 s. A full 6-row frame takes about 1 KB, and an idle screen writes nothing, so
+bytes per minute scale with the redraw rate. Still open: the `asciinema play` canary, since
+asciinema is not installed.
+
+### M4 — hardening from the M3 review (r487m3, haiku:high)
+**Pre-Work / Required Refinements:**
+1. **[high]** `pane_record_test.go:341`: the frame check accepts any earlier `ESC[1;1H`.
+   Assert the frame's own move directly followed by its row content (the move, then
+   `ESC[K`, then the first text). In alt, it must come after `?1049h`.
+2. **[med]** The first-event test (`:383`) covers inline only. Add alt, so changeScreen
+   writes come after the first `r`.
+3. **[med]** asciicast tests:
+   - `Close` flushing a held tail when the clock differs from the tail's `t` (reverting
+     `writer.go:220` to `flushTail(w.now())` must fail);
+   - `Output` after `Close` leaves the carry untouched.
+4. **[med]** The replay test (`:543`) checks one row prefix. Compare every pane row of the
+   replayed `vt` screen with the last canvas text, in both layouts. Otherwise make
+   `docs/Recording.md:86-88` claim only what the test checks; prefer the full compare.
+5. **[low]** `examples/record/main.go`:
+   - Use `loom.TerminalSize()` for the header and drop `x/term`.
+   - Make the file 0600 even when it already exists (`f.Chmod(0o600)` after open), and keep
+     the docs consistent with that.
+6. **[low]** `SetRecorder(nil)` skips `termSize`, so it has no side effects on `p.cols` or
+   `p.termRows`. Test it.
+7. **[low]** `docs/Recording.md`:
+   - Add the `title` front matter like the sibling docs.
+   - Say that the ZWJ probe's bytes are missing from playback, so playback shows no probe
+     artifacts.
