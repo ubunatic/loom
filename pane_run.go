@@ -104,11 +104,16 @@ func (p *Pane) RunWatch(ctx context.Context, root Widget, cadence Cadence, colle
 }
 
 func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time.Time, collect func(time.Time) error) error {
+	p.running.Store(true)
+	defer func() {
+		p.recLive = false
+		p.running.Store(false)
+	}()
 	p.invalidateOnce.Do(func() { p.invalidate = make(chan struct{}, 1) })
 	bindInvalidationTree(root, p.Invalidate)
 	bindClipboardTree(root, func(text string) {
 		if p.tty != nil {
-			_ = WriteOSC52(p.tty, text)
+			_ = WriteOSC52(recordingSink{p}, text)
 		}
 	})
 	p.tickerReset = make(chan struct{}, 1)
@@ -178,6 +183,7 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 	// registration and the probe, before allocating the first canvas.
 	measure.DetectZWJMode(p.tty, p.tty, p.startRow)
 	p.refreshStartupSize()
+	p.startRecording()
 	cols = p.cols
 	if p.MaxCols > 0 && cols > p.MaxCols {
 		cols = p.MaxCols
@@ -234,10 +240,10 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 			clearRows = 0
 		}
 		if p.ResizeConfig.AutoWrap && !autoWrapDisabled && p.tty != nil {
-			p.tty.WriteString("\x1b[?7l") //nolint:errcheck
+			p.write("\x1b[?7l") //nolint:errcheck
 			autoWrapDisabled = true
 		} else if !p.ResizeConfig.AutoWrap && autoWrapDisabled && p.tty != nil {
-			p.tty.WriteString("\x1b[?7h") //nolint:errcheck
+			p.write("\x1b[?7h") //nolint:errcheck
 			autoWrapDisabled = false
 		}
 		if canvas.Rows() != p.rows {
@@ -250,7 +256,7 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 				// Terminals restore the auto-wrap flag with the cursor on
 				// ?1049; without this a wide row wraps and leaks into the
 				// scrollback.
-				p.tty.WriteString("\x1b[?7l") //nolint:errcheck
+				p.write("\x1b[?7l") //nolint:errcheck
 				autoWrapDisabled = true
 			}
 			p.applyWinch(&cols)
@@ -294,7 +300,7 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 			canvas.ApplyCursorPulse(*p.cursorPulse, time.Now())
 		}
 		composed := time.Now()
-		out := &countingWriter{w: p.tty}
+		out := &countingWriter{w: recordingSink{p}}
 		p.applyCanvasCursorShape(out, canvas)
 		canvas.FlushWithConfig(out, p.startRow, clearRows+p.staleRows, p.ResizeConfig)
 		clearRows, p.staleRows = 0, 0

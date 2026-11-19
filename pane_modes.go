@@ -77,17 +77,17 @@ func (p *Pane) setMouseMode(mode int) {
 		return
 	}
 	if p.mouseMode != 0 {
-		p.tty.WriteString(fmt.Sprintf("\x1b[?%dl", p.mouseMode)) //nolint:errcheck
+		p.write(fmt.Sprintf("\x1b[?%dl", p.mouseMode)) //nolint:errcheck
 	}
 	p.mouse, p.mouseMode = true, mode
-	p.tty.WriteString(fmt.Sprintf("\x1b[?%dh\x1b[?1006h", mode)) //nolint:errcheck
+	p.write(fmt.Sprintf("\x1b[?%dh\x1b[?1006h", mode)) //nolint:errcheck
 }
 
 func (p *Pane) disableMouse() {
 	if p.mouseMode == 0 {
 		return
 	}
-	p.tty.WriteString(fmt.Sprintf("\x1b[?%dl\x1b[?1006l", p.mouseMode)) //nolint:errcheck
+	p.write(fmt.Sprintf("\x1b[?%dl\x1b[?1006l", p.mouseMode)) //nolint:errcheck
 	p.mouse, p.mouseMode = false, 0
 }
 
@@ -105,7 +105,7 @@ func (p *Pane) DisableMouse() {
 
 func (p *Pane) releaseMouse() {
 	if p.tty != nil {
-		p.tty.WriteString("\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l") //nolint:errcheck
+		p.write("\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l") //nolint:errcheck
 	}
 	p.mouse, p.mouseMode = false, 0
 	p.mouseKnown = false
@@ -133,9 +133,9 @@ func (p *Pane) setBracketedPaste(on bool) {
 		return
 	}
 	if on {
-		p.tty.WriteString("\x1b[?2004h") //nolint:errcheck
+		p.write("\x1b[?2004h") //nolint:errcheck
 	} else {
-		p.tty.WriteString("\x1b[?2004l") //nolint:errcheck
+		p.write("\x1b[?2004l") //nolint:errcheck
 	}
 	p.pasteMode = on
 }
@@ -158,9 +158,9 @@ func (p *Pane) setKittyKeyboard(on bool) {
 		return
 	}
 	if on {
-		p.tty.WriteString(kittyKeyboardPush) //nolint:errcheck
+		p.write(kittyKeyboardPush) //nolint:errcheck
 	} else {
-		p.tty.WriteString(kittyKeyboardPop) //nolint:errcheck
+		p.write(kittyKeyboardPop) //nolint:errcheck
 	}
 	p.kittyKeys = on
 }

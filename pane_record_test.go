@@ -1,0 +1,511 @@
+// SPDX-FileCopyrightText: 2026 Uwe Jugel
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package loom
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"ubunatic.com/loom/asciicast"
+	"ubunatic.com/loom/internal/ptytest"
+	"ubunatic.com/loom/terminal"
+)
+
+// The asciicast writer is the Recorder this package is built for. This fails to
+// compile if its method set drifts from the interface.
+var _ Recorder = (*asciicast.Writer)(nil)
+
+// ── Fakes and waits ─────────────────────────────────────────────────────
+
+// recEvent is one recorded event: kind "o" carries data, kind "r" carries a size.
+type recEvent struct {
+	kind       string
+	data       string
+	cols, rows int
+}
+
+// memRecorder is a fake Recorder. It keeps events under a mutex and wakes
+// waiters through notify (capacity 1), so tests wait on conditions, not sleeps.
+// When gate is set, Output signals entered and then blocks until gate closes.
+type memRecorder struct {
+	mu      sync.Mutex
+	events  []recEvent
+	notify  chan struct{}
+	gate    chan struct{}
+	entered chan struct{}
+}
+
+func newMemRecorder() *memRecorder {
+	return &memRecorder{notify: make(chan struct{}, 1)}
+}
+
+func (r *memRecorder) wake() {
+	select {
+	case r.notify <- struct{}{}:
+	default:
+	}
+}
+
+func (r *memRecorder) Output(_ time.Time, b []byte) {
+	if r.gate != nil {
+		select {
+		case r.entered <- struct{}{}:
+		default:
+		}
+		<-r.gate
+	}
+	r.mu.Lock()
+	r.events = append(r.events, recEvent{kind: "o", data: string(b)})
+	r.mu.Unlock()
+	r.wake()
+}
+
+func (r *memRecorder) Resize(_ time.Time, cols, rows int) {
+	r.mu.Lock()
+	r.events = append(r.events, recEvent{kind: "r", cols: cols, rows: rows})
+	r.mu.Unlock()
+	r.wake()
+}
+
+func (r *memRecorder) snapshot() []recEvent {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]recEvent(nil), r.events...)
+}
+
+// output is the concatenated data of every "o" event.
+func (r *memRecorder) output() string {
+	return joinOutput(r.snapshot())
+}
+
+// await returns the recorded events once ok accepts them.
+func (r *memRecorder) await(t *testing.T, what string, ok func([]recEvent) bool) []recEvent {
+	t.Helper()
+	var evs []recEvent
+	waitCond(t, r.notify, what, func() bool {
+		evs = r.snapshot()
+		return ok(evs)
+	})
+	return evs
+}
+
+// ptyTap drains the pty master on its own goroutine, so frames never block on a
+// full pty buffer, and keeps every byte. eof is set once the slave is closed and
+// the buffer is empty.
+type ptyTap struct {
+	mu     sync.Mutex
+	buf    []byte
+	eof    bool
+	notify chan struct{}
+}
+
+func tapPTY(master *os.File) *ptyTap {
+	tap := &ptyTap{notify: make(chan struct{}, 1)}
+	go func() {
+		chunk := make([]byte, 4096)
+		for {
+			n, err := master.Read(chunk)
+			tap.mu.Lock()
+			tap.buf = append(tap.buf, chunk[:n]...)
+			tap.eof = err != nil
+			tap.mu.Unlock()
+			select {
+			case tap.notify <- struct{}{}:
+			default:
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	return tap
+}
+
+func (tap *ptyTap) bytes() string {
+	tap.mu.Lock()
+	defer tap.mu.Unlock()
+	return string(tap.buf)
+}
+
+// waitCond returns once ok reports true. It rechecks each time notify fires and
+// fails the test at the race-scaled deadline. It never sleeps.
+func waitCond(t *testing.T, notify <-chan struct{}, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.NewTimer(2 * time.Second * ptytest.RaceFactor)
+	defer deadline.Stop()
+	for !ok() {
+		select {
+		case <-notify:
+		case <-deadline.C:
+			t.Fatalf("timed out waiting for %s", what)
+		}
+	}
+}
+
+// waitSignal returns once ch is signalled or closed, and fails at the deadline.
+func waitSignal(t *testing.T, ch <-chan struct{}, what string) {
+	t.Helper()
+	deadline := time.NewTimer(2 * time.Second * ptytest.RaceFactor)
+	defer deadline.Stop()
+	select {
+	case <-ch:
+	case <-deadline.C:
+		t.Fatalf("timed out waiting for %s", what)
+	}
+}
+
+func joinOutput(evs []recEvent) string {
+	var b strings.Builder
+	for _, ev := range evs {
+		if ev.kind == "o" {
+			b.WriteString(ev.data)
+		}
+	}
+	return b.String()
+}
+
+func countResizes(evs []recEvent, cols, rows int) int {
+	n := 0
+	for _, ev := range evs {
+		if ev.kind == "r" && ev.cols == cols && ev.rows == rows {
+			n++
+		}
+	}
+	return n
+}
+
+// hasOutput reports whether the recorded output contains needle.
+func hasOutput(needle string) func([]recEvent) bool {
+	return func(evs []recEvent) bool { return strings.Contains(joinOutput(evs), needle) }
+}
+
+// requireOrdered fails unless enter occurs in out and leave occurs after it.
+func requireOrdered(t *testing.T, out, enter, leave string) {
+	t.Helper()
+	i := strings.Index(out, enter)
+	j := strings.LastIndex(out, leave)
+	if i < 0 || j < i {
+		t.Errorf("output lacks %q followed by %q", enter, leave)
+	}
+}
+
+// ── Pane harness ────────────────────────────────────────────────────────
+
+// recordTestWidget draws its width, so a resize shows in the next frame, and
+// quits on q. onKey, when set, sees each key before the default handling.
+type recordTestWidget struct {
+	onKey func(e KeyEvent)
+}
+
+func (w recordTestWidget) Draw(c *Canvas, _ Rect) {
+	c.Write(0, 0, fmt.Sprintf("cols %d", c.Cols()), Style{})
+}
+
+func (w recordTestWidget) ConsumeMouse(MouseEvent) EventResult { return Ignored() }
+
+func (w recordTestWidget) ConsumeKey(e KeyEvent) EventResult {
+	if w.onKey != nil {
+		w.onKey(e)
+	}
+	if e.Key == "q" || e.Text == "q" {
+		return QuitResult()
+	}
+	return Ignored()
+}
+
+// newRecordedPane returns a Pane on a fresh pty sized width x height, recording
+// to rec, and the pty tap. The pane sits at row 5 with 10 rows, which fits every
+// test terminal, so its frames start with ESC[5;1H.
+func newRecordedPane(t *testing.T, width, height int, rec Recorder) (*Pane, *os.File, *ptyTap) {
+	t.Helper()
+	master, slave := openPTY(t)
+	setPTYSize(t, master, width, height)
+	p := &Pane{
+		tty:                slave,
+		fd:                 int(slave.Fd()),
+		startRow:           5,
+		rows:               10,
+		wantRows:           10,
+		cols:               width,
+		ResizeConfig:       DefaultResizeConfig(),
+		WidthGuardDuration: 30 * time.Millisecond,
+	}
+	p.SetRecorder(rec)
+	return p, master, tapPTY(master)
+}
+
+// startRun runs p with w on its own goroutine and returns the Run result.
+func startRun(p *Pane, w Widget) <-chan error {
+	errc := make(chan error, 1)
+	go func() { errc <- p.Run(w) }()
+	return errc
+}
+
+func sendKey(t *testing.T, master *os.File, key string) {
+	t.Helper()
+	if _, err := master.Write([]byte(key)); err != nil {
+		t.Fatalf("write %q: %v", key, err)
+	}
+}
+
+// waitRun fails unless Run returns nil before the deadline.
+func waitRun(t *testing.T, errc <-chan error) {
+	t.Helper()
+	deadline := time.NewTimer(3 * time.Second * ptytest.RaceFactor)
+	defer deadline.Stop()
+	select {
+	case err := <-errc:
+		if err != nil {
+			t.Fatalf("Pane.Run: %v", err)
+		}
+	case <-deadline.C:
+		t.Fatal("timed out waiting for Run to return")
+	}
+}
+
+// ── Recording ───────────────────────────────────────────────────────────
+
+// TestRecordRunStartResize: the size changes between SetRecorder and Run. Run
+// emits one Resize with the size it reads, before its first frame.
+func TestRecordRunStartResize(t *testing.T) {
+	rec := newMemRecorder()
+	p, master, _ := newRecordedPane(t, 80, 24, rec)
+	setPTYSize(t, master, 100, 30)
+	errc := startRun(p, recordTestWidget{})
+
+	evs := rec.await(t, "a frame at 100 columns", hasOutput("cols 100"))
+	resize, frame := -1, -1
+	for i, ev := range evs {
+		if ev.kind == "r" && resize < 0 {
+			resize = i
+		}
+		if ev.kind == "o" && frame < 0 && strings.Contains(ev.data, "cols 100") {
+			frame = i
+		}
+	}
+	if resize < 0 || evs[resize] != (recEvent{kind: "r", cols: 100, rows: 30}) || resize > frame {
+		t.Fatalf("events = %+v, want r 100x30 before the first frame at 100 columns", evs)
+	}
+	if n := countResizes(evs, 100, 30); n != 1 {
+		t.Errorf("got %d start resize events, want 1", n)
+	}
+	sendKey(t, master, "q")
+	waitRun(t, errc)
+}
+
+// TestRecordFrameCarriesCursorMove: a frame starts with a cursor move to the
+// pane's first row.
+func TestRecordFrameCarriesCursorMove(t *testing.T) {
+	rec := newMemRecorder()
+	p, master, _ := newRecordedPane(t, 80, 24, rec)
+	errc := startRun(p, recordTestWidget{})
+
+	rec.await(t, "a frame with ESC[5;1H", hasOutput("\x1b[5;1H"))
+	sendKey(t, master, "q")
+	waitRun(t, errc)
+}
+
+// TestRecordAltScreen: the enter and leave sequences for the alternate screen
+// are both recorded, in that order.
+func TestRecordAltScreen(t *testing.T) {
+	rec := newMemRecorder()
+	p, master, _ := newRecordedPane(t, 80, 24, rec)
+	p.ResizeConfig.AltScreen = true
+	errc := startRun(p, recordTestWidget{})
+
+	rec.await(t, "the alternate screen enter", hasOutput("\x1b[?1049h"))
+	sendKey(t, master, "q")
+	waitRun(t, errc)
+	p.Close()
+	requireOrdered(t, rec.output(), "\x1b[?1049h", "\x1b[?1049l")
+}
+
+// TestRecordModeToggles: mouse and bracketed-paste mode changes are recorded,
+// each enabled and then disabled.
+func TestRecordModeToggles(t *testing.T) {
+	rec := newMemRecorder()
+	p, master, _ := newRecordedPane(t, 80, 24, rec)
+	p.EnableMouseClicks() // writes before Run are recorded too
+	errc := startRun(p, recordTestWidget{})
+
+	rec.await(t, "bracketed paste on", hasOutput("\x1b[?2004h"))
+	sendKey(t, master, "q")
+	waitRun(t, errc)
+	p.Close()
+	out := rec.output()
+	requireOrdered(t, out, "\x1b[?1000h", "\x1b[?1000l")
+	requireOrdered(t, out, "\x1b[?2004h", "\x1b[?2004l")
+}
+
+// TestRecordResizeOnce: one real resize gives one Resize event. The start event
+// and the resize are the only two.
+func TestRecordResizeOnce(t *testing.T) {
+	rec := newMemRecorder()
+	p, master, _ := newRecordedPane(t, 80, 24, rec)
+	errc := startRun(p, recordTestWidget{})
+
+	rec.await(t, "the 80-column frame", hasOutput("cols 80"))
+	setPTYSize(t, master, 100, 30)
+	rec.await(t, "one resize event to 100x30", func(evs []recEvent) bool {
+		return countResizes(evs, 100, 30) == 1
+	})
+	rec.await(t, "a frame at 100 columns", hasOutput("cols 100"))
+	sendKey(t, master, "q")
+	waitRun(t, errc)
+	p.Close()
+
+	var resizes []recEvent
+	for _, ev := range rec.snapshot() {
+		if ev.kind == "r" {
+			resizes = append(resizes, ev)
+		}
+	}
+	want := []recEvent{{kind: "r", cols: 80, rows: 24}, {kind: "r", cols: 100, rows: 30}}
+	if len(resizes) != len(want) || resizes[0] != want[0] || resizes[1] != want[1] {
+		t.Errorf("resize events = %+v, want %+v", resizes, want)
+	}
+}
+
+// TestRecordCloseWritesCaptured: the reset written at close reaches the recorder.
+func TestRecordCloseWritesCaptured(t *testing.T) {
+	rec := newMemRecorder()
+	p, master, _ := newRecordedPane(t, 80, 24, rec)
+	errc := startRun(p, recordTestWidget{})
+
+	rec.await(t, "a frame", hasOutput("cols 80"))
+	sendKey(t, master, "q")
+	waitRun(t, errc)
+	p.Close()
+	if out := rec.output(); !endsWithReset(out) {
+		t.Errorf("recorded output ends %q, want a terminal reset", out[max(0, len(out)-40):])
+	}
+}
+
+// endsWithReset reports whether out ends with the reset that close writes.
+// Close hands the pane's alt-screen state to terminal.Restore, so the tail is
+// Reset(true) while the pane is still on the alternate screen, else Reset(false).
+func endsWithReset(out string) bool {
+	return strings.HasSuffix(out, terminal.Reset(false)) || strings.HasSuffix(out, terminal.Reset(true))
+}
+
+// TestRecordSlowRecorderEndsRun: a recorder that blocks on Output delays the
+// frame, not the shutdown. Run still returns nil once the recorder releases.
+func TestRecordSlowRecorderEndsRun(t *testing.T) {
+	rec := newMemRecorder()
+	rec.gate = make(chan struct{})
+	rec.entered = make(chan struct{}, 1)
+	p, master, _ := newRecordedPane(t, 80, 24, rec)
+	errc := startRun(p, recordTestWidget{})
+
+	waitSignal(t, rec.entered, "the recorder to block on its first write")
+	sendKey(t, master, "q")
+	close(rec.gate)
+	waitRun(t, errc)
+	p.Close()
+}
+
+// TestSetRecorderWhileRunningIsNoop: SetRecorder from a key handler does not
+// replace the recorder. The second recorder gets nothing.
+func TestSetRecorderWhileRunningIsNoop(t *testing.T) {
+	first, second := newMemRecorder(), newMemRecorder()
+	p, master, _ := newRecordedPane(t, 80, 24, first)
+	w := recordTestWidget{onKey: func(e KeyEvent) {
+		if e.Key == "x" || e.Text == "x" {
+			p.SetRecorder(second)
+		}
+	}}
+	errc := startRun(p, w)
+
+	first.await(t, "a frame", hasOutput("cols 80"))
+	sendKey(t, master, "x")
+	sendKey(t, master, "q") // keys arrive in order, so "x" is handled first
+	waitRun(t, errc)
+	p.Close()
+	if n := len(second.snapshot()); n != 0 {
+		t.Errorf("second recorder got %d events, want 0", n)
+	}
+	if out := first.output(); !endsWithReset(out) {
+		t.Errorf("first recorder stopped receiving output; it ends %q", out[max(0, len(out)-40):])
+	}
+}
+
+// TestRecordingCoversEveryTTYWrite: every byte the pane writes is recorded, in
+// order. The alternate screen, mouse mode, a resize and close all write.
+func TestRecordingCoversEveryTTYWrite(t *testing.T) {
+	rec := newMemRecorder()
+	p, master, tap := newRecordedPane(t, 80, 24, rec)
+	p.ResizeConfig.AltScreen = true
+	p.EnableMouseClicks()
+	errc := startRun(p, recordTestWidget{})
+
+	rec.await(t, "a frame in the alternate screen", hasOutput("cols 80"))
+	setPTYSize(t, master, 100, 30)
+	rec.await(t, "a frame at 100 columns", hasOutput("cols 100"))
+	sendKey(t, master, "q")
+	waitRun(t, errc)
+	p.Close()
+
+	// Close makes the master read EOF once the buffered bytes are drained, so
+	// the tap holds the whole stream.
+	waitCond(t, tap.notify, "the pty to reach EOF", func() bool {
+		tap.mu.Lock()
+		defer tap.mu.Unlock()
+		return tap.eof
+	})
+	if got, want := tap.bytes(), rec.output(); got != want {
+		t.Errorf("the terminal received %d bytes, the recorder %d; the streams differ", len(got), len(want))
+	}
+}
+
+// ── No-PTY checks ───────────────────────────────────────────────────────
+
+// TestNilRecorderAddsNoAllocation: with no recorder, a write through the pane
+// allocates no more than a direct write to the tty.
+func TestNilRecorderAddsNoAllocation(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "tty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	p := &Pane{tty: f}
+	const s = "x"
+	direct := testing.AllocsPerRun(100, func() { _, _ = f.WriteString(s) })
+	viaPane := testing.AllocsPerRun(100, func() { _, _ = p.write(s) })
+	if viaPane > direct {
+		t.Errorf("pane write allocates %.0f per call, direct write %.0f", viaPane, direct)
+	}
+}
+
+// TestRecordSizeDedupe: the start Resize is always sent. Later sends happen
+// only when the cols or rows differ from the last one sent.
+func TestRecordSizeDedupe(t *testing.T) {
+	rec := newMemRecorder()
+	p := &Pane{recorder: rec, cols: 80, termRows: 24}
+	p.recordSize(false) // before the start event: nothing
+	p.startRecording()  // always sent, even at the header size
+	p.recordSize(false) // unchanged: nothing
+	p.cols = 100
+	p.recordSize(false) // cols changed
+	p.recordSize(false) // unchanged again
+	p.termRows = 30
+	p.recordSize(false) // rows changed
+	want := []recEvent{
+		{kind: "r", cols: 80, rows: 24},
+		{kind: "r", cols: 100, rows: 24},
+		{kind: "r", cols: 100, rows: 30},
+	}
+	got := rec.snapshot()
+	if len(got) != len(want) {
+		t.Fatalf("events = %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("event %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
