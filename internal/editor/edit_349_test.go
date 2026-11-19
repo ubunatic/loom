@@ -41,7 +41,7 @@ func Test349EditPTYCtrlSpaceFocusesFirstPopoverAction(t *testing.T) {
 	t.Setenv("COLORTERM", "truecolor")
 	for _, placement := range []string{"above", "below"} {
 		t.Run(placement, func(t *testing.T) {
-			s, _ := startEditPTY(t, "hello world\nhello world\nhello world\nhello world\n")
+			s, _ := startEditPTYAt(t, "doc.ansi", "hello world\nhello world\nhello world\nhello world\n")
 			if placement == "above" {
 				s.Send("\x1b[B\x1b[B")
 				s.WaitFor("Ln 3, Col 1", 3*time.Second)

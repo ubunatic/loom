@@ -15,7 +15,7 @@ func Test361EditPTYSpaceFGThenEnterBGPreservesFG(t *testing.T) {
 		t.Skip("PTY integration test")
 	}
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	s, _ := startEditPTY(t, "hello\n")
+	s, _ := startEditPTYAt(t, "doc.ansi", "hello\n")
 	s.Send("\x00\x1b[C\x1b[C\x1b[C\x1b[C\r") // Open bar, focus 🎨, open picker.
 	s.WaitFor("Preview", 3*time.Second)
 	s.Send("\x1b[C\x1b[C ") // Choose FG palette index 1 with Space; the picker stays open.

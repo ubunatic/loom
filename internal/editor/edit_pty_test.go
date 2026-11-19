@@ -14,7 +14,14 @@ import (
 
 func startEditPTY(t *testing.T, content string) (*ptytest.Session, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "doc.txt")
+	return startEditPTYAt(t, "doc.txt", content)
+}
+
+// startEditPTYAt starts loom edit on a file with the given base name; the name
+// picks the file type (.ansi keeps styling, .txt is plain text).
+func startEditPTYAt(t *testing.T, name, content string) (*ptytest.Session, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}

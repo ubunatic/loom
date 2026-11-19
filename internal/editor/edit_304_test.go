@@ -49,7 +49,7 @@ func Test304EditPTYPopoverBackdropIsolation(t *testing.T) {
 
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	content := "first word\nsecond line\n"
-	s, path := startMouseEditPTY(t, content)
+	s, path := startMouseEditPTYAt(t, "doc.ansi", content)
 	timeout := 3 * time.Second * ptytest.RaceFactor
 	s.WaitForState(timeout, func(rows []string) bool {
 		return strings.Contains(strings.Join(rows, "\n"), "Ln 1, Col 1")
@@ -100,8 +100,8 @@ func Test304EditPTYPopoverBackdropIsolation(t *testing.T) {
 			t.Fatalf("selection highlight remained at cell %d after backdrop closed the popover: %+v", x, got)
 		}
 	}
-	// loom edit saves ANSI styling even for an input named doc.txt. Compare
-	// its canonical serialization rather than expecting plain input bytes.
+	// loom edit saves ANSI styling for an .ansi input. Compare its canonical
+	// serialization rather than expecting plain input bytes.
 	var expected loom.RichDocument
 	expected.FromANSI(content)
 	if data, err := os.ReadFile(path); err != nil || string(data) != expected.ToANSI()+"\n" {

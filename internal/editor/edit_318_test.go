@@ -14,7 +14,7 @@ func Test318EditPTYFocusedPopoverArrowAway(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	for _, placement := range []string{"above", "below"} {
 		t.Run(placement, func(t *testing.T) {
-			s, _ := startEditPTY(t, "hello world\nhello world\nhello world\nhello world\n")
+			s, _ := startEditPTYAt(t, "doc.ansi", "hello world\nhello world\nhello world\nhello world\n")
 			away, status := "\x1b[A", "Ln 1, Col 6"
 			if placement == "above" {
 				s.Send("\x1b[B\x1b[B")
@@ -57,7 +57,7 @@ func Test358EditPTYFocusedEntryArrowClosesAndClearsSelection(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	for _, placement := range []string{"above", "below"} {
 		t.Run(placement, func(t *testing.T) {
-			s, _ := startEditPTY(t, "hello world\nhello world\nhello world\nhello world\n")
+			s, _ := startEditPTYAt(t, "doc.ansi", "hello world\nhello world\nhello world\nhello world\n")
 			entry := "\x1b[A"
 			if placement == "above" {
 				s.Send("\x1b[B\x1b[B")

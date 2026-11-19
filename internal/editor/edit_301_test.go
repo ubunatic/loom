@@ -13,7 +13,7 @@ func TestEditBottomBarClicks(t *testing.T) {
 		for _, capClick := range []bool{true, false} {
 			t.Run(label, func(t *testing.T) {
 				t.Setenv("HOME", t.TempDir())
-				v, path := newDirtyEditView(t)
+				v, path := newDirtyEditViewAt(t, "doc.ansi")
 				quit := false
 				v.quit = func() { quit = true }
 				if label == "Save" {

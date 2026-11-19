@@ -43,7 +43,7 @@ func Test317EditPTYFocusedPopoverHotkeyTogglesItalic(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	for _, placement := range []string{"above", "below"} {
 		t.Run(placement, func(t *testing.T) {
-			s, _ := startEditPTY(t, "hello world\nhello world\nhello world\nhello world\n")
+			s, _ := startEditPTYAt(t, "doc.ansi", "hello world\nhello world\nhello world\nhello world\n")
 			row := 1
 			if placement == "above" {
 				s.Send("\x1b[B\x1b[B")
