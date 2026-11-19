@@ -4,6 +4,8 @@
 package loom
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"ubunatic.com/loom/asciicast"
 	"ubunatic.com/loom/internal/ptytest"
 	"ubunatic.com/loom/terminal"
+	"ubunatic.com/loom/vt"
 )
 
 // The asciicast writer is the Recorder this package is built for. This fails to
@@ -254,10 +257,11 @@ var layouts = []struct {
 	name  string
 	mode  ScreenMode
 	frame string // the cursor move that starts a frame
+	row   int    // the 1-based terminal row of the frame's first line
 	reset string // what close writes last
 }{
-	{name: "inline", mode: ScreenInline, frame: "\x1b[5;1H", reset: terminal.Reset(false)},
-	{name: "alt", mode: ScreenAlt, frame: "\x1b[1;1H", reset: terminal.Reset(true)},
+	{name: "inline", mode: ScreenInline, frame: "\x1b[5;1H", row: 5, reset: terminal.Reset(false)},
+	{name: "alt", mode: ScreenAlt, frame: "\x1b[1;1H", row: 1, reset: terminal.Reset(true)},
 }
 
 // startRun runs p with w on its own goroutine and returns the Run result.
@@ -515,6 +519,54 @@ func TestRecordingCoversEveryTTYWrite(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRecordReplaysToTheLastFrame: the recording, replayed into a vt terminal of
+// the pane's size, shows the last frame the widget drew, in both layouts.
+func TestRecordReplaysToTheLastFrame(t *testing.T) {
+	for _, l := range layouts {
+		t.Run(l.name, func(t *testing.T) {
+			var cast bytes.Buffer
+			w := asciicast.NewWriter(&cast, asciicast.Header{Cols: 100, Rows: 30})
+			p, master, tap := newRecordedPaneIn(t, 80, 24, w, l.mode)
+			setPTYSize(t, master, 100, 30)
+			errc := startRun(p, recordTestWidget{})
+
+			waitCond(t, tap.notify, "a frame at 100 columns", func() bool {
+				return strings.Contains(tap.bytes(), "cols 100")
+			})
+			sendKey(t, master, "q")
+			waitRun(t, errc)
+			// Replay before Close: close clears the inline rows and resets the
+			// terminal, which is not part of the last frame.
+			screen := replayCast(t, cast.String(), 100, 30)
+			if got := screen[l.row-1]; !strings.HasPrefix(got, "cols 100") {
+				t.Errorf("replayed row %d = %q, want the last frame's text %q", l.row, got, "cols 100")
+			}
+			p.Close()
+		})
+	}
+}
+
+// replayCast feeds the output events of an asciicast v3 stream into a vt terminal
+// of the given size and returns its screen rows.
+func replayCast(t *testing.T, cast string, cols, rows int) []string {
+	t.Helper()
+	term := vt.NewVT(cols, rows)
+	for i, line := range strings.Split(strings.TrimSuffix(cast, "\n"), "\n") {
+		if i == 0 {
+			continue // the header
+		}
+		var ev []any
+		if err := json.Unmarshal([]byte(line), &ev); err != nil || len(ev) != 3 {
+			t.Fatalf("event line %q: %v", line, err)
+		}
+		if code, _ := ev[1].(string); code == "o" {
+			data, _ := ev[2].(string)
+			_, _ = term.Write([]byte(data))
+		}
+	}
+	return term.Screen()
 }
 
 // ── No-PTY checks ───────────────────────────────────────────────────────
