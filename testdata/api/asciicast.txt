@@ -1,0 +1,62 @@
+package asciicast // import "ubunatic.com/loom/asciicast"
+
+Package asciicast writes asciinema asciicast v3 recordings.
+
+A recording is newline-delimited JSON: a header object on the first line, then
+one event per line as [interval, code, data]. Intervals are seconds since the
+previous event. The spec is at https://docs.asciinema.org/manual/asciicast/v3/.
+
+The package uses only the standard library.
+
+TYPES
+
+type Header struct {
+	Cols, Rows     int       // required (v3 term.cols/rows)
+	Timestamp      time.Time // zero = omit; a wall-clock label only, not the interval baseline
+	Command, Title string    // empty = omit
+}
+    Header holds the session metadata written as the first line.
+
+type Writer struct {
+	// Has unexported fields.
+}
+    Writer records events as asciicast v3 lines.
+
+    Writes are synchronous: each event is encoded under a mutex and written
+    with a single Write call to the underlying io.Writer. A slow writer slows
+    the caller. Any write error is sticky: Err reports it, and later events are
+    dropped. All methods are safe for concurrent use.
+
+func NewWriter(w io.Writer, h Header) *Writer
+    NewWriter writes the header line to w and returns a Writer. Event intervals
+    are measured from the moment NewWriter is called. Check Err for a header
+    write failure.
+
+func (w *Writer) Close() error
+    Close stops recording: later events are dropped. A held UTF-8 tail is
+    written first. Close returns the first write error, if any, and it is
+    idempotent. It does not close the underlying writer.
+
+func (w *Writer) Err() error
+    Err returns the first write error, or nil.
+
+func (w *Writer) Exit(code int)
+    Exit records the exit status of the child process at the current time.
+    It reads the clock once. Only the first call writes an event.
+
+func (w *Writer) Marker(label string)
+    Marker records a labelled marker at the current time. An empty label is
+    allowed. Marker is safe to call from any goroutine.
+
+func (w *Writer) Output(t time.Time, b []byte)
+    Output records the program output b at time t. Empty b records nothing.
+
+    A UTF-8 sequence split across calls is joined: an incomplete sequence at
+    the end of b is held until the next Output, and it keeps the time t of the
+    Output that held it. Resize, Marker, Exit and Close flush a held tail first,
+    as one event at that time, where invalid bytes become U+FFFD. After Close or
+    an error, Output writes nothing and leaves the held tail as it is.
+
+func (w *Writer) Resize(t time.Time, cols, rows int)
+    Resize records a terminal size change at time t.
+

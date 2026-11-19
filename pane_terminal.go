@@ -99,6 +99,7 @@ func New(height int) (*Pane, error) {
 		cursorRowOffset: toScroll,
 		cursorCol:       cx,
 		cols:            cols,
+		termRows:        termRows,
 		MaxCols:         DefaultMaxCols,
 		ResizeConfig:    DefaultResizeConfig(),
 		ownsTTY:         true,
@@ -234,10 +235,10 @@ func (p *Pane) close() {
 			b.WriteString(fmt.Sprintf("\x1b[%d;1H\x1b[2K", p.startRow+i))
 		}
 		b.WriteString(fmt.Sprintf("\x1b[%d;%dH", p.startRow+p.cursorRowOffset, max(1, p.cursorCol)))
-		p.tty.WriteString(b.String()) //nolint:errcheck
+		p.write(b.String()) //nolint:errcheck
 	}
 
-	_ = terminal.Restore(p.fd, p.oldState, p.tty, p.altActive, p.kittyKeys)
+	_ = terminal.Restore(p.fd, p.oldState, recordingSink{p}, p.altActive, p.kittyKeys)
 	p.altActive = false
 	_ = p.tty.Close()
 }

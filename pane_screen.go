@@ -36,7 +36,7 @@ func (p *Pane) Resize(newHeight int) {
 		overflow := (p.startRow + newHeight - 1) - termRows
 		if overflow > 0 {
 			// Scroll up to reserve space
-			p.tty.WriteString(fmt.Sprintf("\x1b[%dS", overflow)) //nolint:errcheck
+			p.write(fmt.Sprintf("\x1b[%dS", overflow)) //nolint:errcheck
 			p.startRow -= overflow
 			if p.startRow < 1 {
 				p.startRow = 1
@@ -93,6 +93,7 @@ func (p *Pane) applyWinch(cols *int) {
 	if newCols < 1 {
 		newCols = 80
 	}
+	p.termRows = termRows
 
 	// Clamp from the desired height, not the currently-clamped one, so the pane
 	// grows back toward wantRows when the window is enlarged again (a tiny window
@@ -115,11 +116,12 @@ func (p *Pane) applyWinch(cols *int) {
 		for row := top; row <= termRows; row++ {
 			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K", row)
 		}
-		p.tty.WriteString(b.String()) //nolint:errcheck
+		p.write(b.String()) //nolint:errcheck
 	}
 
 	p.startRow, p.rows = newStartRow, newRows
 	p.cols = newCols
+	p.recordSize(false)
 
 	*cols = p.guardedCols(newCols)
 }
@@ -129,6 +131,7 @@ func (p *Pane) applyWinch(cols *int) {
 // yet, so updating inline bounds needs no erasure or scrollback changes.
 func (p *Pane) refreshStartupSize() {
 	cols, rows := termSize(p.fd)
+	p.termRows = rows
 	wantRows := p.wantRows
 	if wantRows < 1 {
 		wantRows = p.rows
@@ -141,6 +144,7 @@ func (p *Pane) refreshStartupSize() {
 		p.startRow, p.rows = 1, max(1, rows)
 	}
 	p.cols = cols
+	p.recordSize(false) // a Resize only if the size changed since SetRecorder
 }
 
 // ScreenMode is where the pane draws: a few rows below the prompt, the whole
@@ -221,7 +225,7 @@ func (p *Pane) switchFull(on bool) {
 		for i := 0; i < p.rows+p.staleRows; i++ {
 			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K", p.startRow+i)
 		}
-		p.tty.WriteString(b.String()) //nolint:errcheck
+		p.write(b.String()) //nolint:errcheck
 	}
 	p.staleRows = 0
 	if on {
@@ -239,8 +243,8 @@ func (p *Pane) switchAltScreen(on bool) {
 		return
 	}
 	if p.kittyKeys {
-		p.tty.WriteString(kittyKeyboardPop)        //nolint:errcheck
-		defer p.tty.WriteString(kittyKeyboardPush) //nolint:errcheck
+		p.write(kittyKeyboardPop)        //nolint:errcheck
+		defer p.write(kittyKeyboardPush) //nolint:errcheck
 	}
 	if on {
 		p.savedStart, p.savedRows = p.startRow, p.rows
@@ -253,9 +257,9 @@ func (p *Pane) switchAltScreen(on bool) {
 		}
 		p.staleRows = 0
 		fmt.Fprintf(&b, "\x1b[%d;1H\x1b[?1049h\x1b[2J", p.startRow)
-		p.tty.WriteString(b.String()) //nolint:errcheck
+		p.write(b.String()) //nolint:errcheck
 	} else {
-		p.tty.WriteString("\x1b[?1049l") //nolint:errcheck
+		p.write("\x1b[?1049l") //nolint:errcheck
 		p.startRow, p.rows = p.savedStart, p.savedRows
 		if p.ResizeConfig.FullLeakGuard {
 			// The terminal may have reflowed or resized the primary screen while
@@ -264,7 +268,7 @@ func (p *Pane) switchAltScreen(on bool) {
 			for i := 0; i < p.rows; i++ {
 				fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K", p.startRow+i)
 			}
-			p.tty.WriteString(b.String()) //nolint:errcheck
+			p.write(b.String()) //nolint:errcheck
 		}
 	}
 	p.altActive = on

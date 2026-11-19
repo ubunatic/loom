@@ -213,7 +213,7 @@ func (p *Pane) leaveTerminal() {
 	var b strings.Builder
 	_ = p.cursorShape.restore(&b)
 	if p.altActive {
-		p.tty.WriteString(b.String()) //nolint:errcheck
+		p.write(b.String()) //nolint:errcheck
 		b.Reset()
 		p.switchAltScreen(false) // ?1049l puts the cursor back where the pane started
 	} else {
@@ -224,7 +224,7 @@ func (p *Pane) leaveTerminal() {
 		fmt.Fprintf(&b, "\x1b[%d;1H", p.startRow)
 	}
 	b.WriteString("\x1b[?25h\x1b[?7h") // cursor visible, auto-wrap on
-	p.tty.WriteString(b.String())      //nolint:errcheck
+	p.write(b.String())                //nolint:errcheck
 	if p.oldState != nil {
 		_ = term.Restore(p.fd, p.oldState)
 	}
@@ -245,7 +245,7 @@ func (p *Pane) resumeTerminal(rawState *term.State, wasAlt bool, mouseMode int, 
 		for i := 0; i < p.rows; i++ {
 			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K", p.startRow+i)
 		}
-		p.tty.WriteString(b.String()) //nolint:errcheck
+		p.write(b.String()) //nolint:errcheck
 	} else {
 		p.switchAltScreen(true)
 	}
@@ -268,13 +268,14 @@ func (p *Pane) resumeTerminal(rawState *term.State, wasAlt bool, mouseMode int, 
 // arrived ahead of the cursor report.
 func (p *Pane) reserveAtCursor() []byte {
 	cols, termRows := termSize(p.fd)
-	p.cols = cols
+	p.cols, p.termRows = cols, termRows
+	p.recordSize(false)
 	want := p.wantRows
 	if want < 1 {
 		want = p.rows
 	}
 	height := max(1, min(want, termRows))
-	row, col, extra, err := queryCursorKeep(p.tty)
+	row, col, extra, err := queryCursorKeep(recordingSink{p}, p.tty)
 	if err != nil || row < 1 || row > termRows {
 		p.startRow, p.rows = winchBounds(p.startRow, want, termRows)
 		return extra
@@ -286,7 +287,7 @@ func (p *Pane) reserveAtCursor() []byte {
 		for i := 0; i < toScroll; i++ {
 			b.WriteString("\r\n")
 		}
-		p.tty.WriteString(b.String()) //nolint:errcheck
+		p.write(b.String()) //nolint:errcheck
 	}
 	p.startRow, p.rows = startRow, height
 	p.cursorRowOffset, p.cursorCol = toScroll, col
@@ -332,8 +333,8 @@ var cursorReport = regexp.MustCompile(`\x1b\[(\d+);(\d+)R`)
 // queryCursorKeep asks for the cursor position like queryCursor, but returns
 // any other bytes read meanwhile (typeahead) so the caller can replay them.
 // The tty must be in raw mode and no other goroutine may read it.
-func queryCursorKeep(tty *os.File) (row, col int, extra []byte, err error) {
-	if _, err = tty.WriteString("\x1b[6n"); err != nil {
+func queryCursorKeep(out interface{ WriteString(string) (int, error) }, tty *os.File) (row, col int, extra []byte, err error) {
+	if _, err = out.WriteString("\x1b[6n"); err != nil {
 		return 0, 0, nil, err
 	}
 	deadline := time.Now().Add(100 * time.Millisecond)

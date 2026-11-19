@@ -92,6 +92,9 @@ pane.Close() // always close before printing to stdout
 item, ok := choice.Selected()
 ```
 
+To record what a pane prints as an asciicast v3 file, see
+[docs/Recording.md](docs/Recording.md).
+
 ## Dependencies
 
 Intentionally minimal:

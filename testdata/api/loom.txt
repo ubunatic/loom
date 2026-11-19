@@ -2796,6 +2796,23 @@ func (p *Pane) SetMaxCols(maxCols int)
     SetMaxCols sets the canvas width cap. A value of zero keeps the full
     terminal width, even when the widget requests a narrower default.
 
+func (p *Pane) SetRecorder(r Recorder)
+    SetRecorder sets the recorder for the pane's terminal output. Pass nil to
+    stop recording.
+
+    Call SetRecorder from the goroutine that will call Run, before Run. While
+    Run is active it does nothing. Calling it from another goroutine during Run
+    is a data race, and it is not supported.
+
+    SetRecorder records a Resize with the current terminal size at once.
+    Later size changes are recorded as they happen.
+
+    Writes are teed in order. The pane writes to the terminal first and then
+    records the bytes the terminal accepted, so a recording never holds bytes
+    the terminal did not get. The recorder runs on the Run goroutine, so a slow
+    recorder slows the frame. Bytes the probe for the zero-width-joiner mode
+    writes are not recorded.
+
 func (p *Pane) SetResizeMode(id string, val bool) bool
     SetResizeMode updates a mode on the Pane's ResizeConfig.
 
@@ -3141,6 +3158,16 @@ func (s *RawScreen) Draw(rows []string) error
     RawScreen doc comment for the two safety guarantees this provides on a real
     terminal. Terminal width is re-queried on every call so a resize between
     frames is honored immediately.
+
+type Recorder interface {
+	// Output records the bytes written to the terminal at time t.
+	Output(t time.Time, b []byte)
+	// Resize records a terminal size change at time t. SetRecorder emits the
+	// first one, with the size at the time of the call.
+	Resize(t time.Time, cols, rows int)
+}
+    Recorder receives a copy of the terminal output a Pane writes, so a session
+    can be replayed later. asciicast.Writer implements it.
 
 type Rect struct {
 	X, Y int // top-left corner

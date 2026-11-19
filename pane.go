@@ -166,6 +166,15 @@ type Pane struct {
 	now func() time.Time
 	// wheel is the current burst of wheel reports (issue 451).
 	wheel wheelBurst
+
+	// recorder receives the terminal output while set (see SetRecorder).
+	recorder Recorder
+	// running is set while run is active; SetRecorder is a no-op then.
+	running atomic.Bool
+	// termRows is the terminal height at the last size read; recCols and
+	// recRows hold the size last sent to recorder.
+	termRows         int
+	recCols, recRows int
 }
 
 // CloseReason tells OnCloseRequest why the pane wants to close.

@@ -20,6 +20,25 @@ The `spec/` directory is **application code**, not runtime user configuration. T
 - **Embedded application code**: In compiled languages, embed the `spec/` directory directly into the binary (e.g. Go `//go:embed`, Rust `include_str!`). The spec is part of the application artifact, not external config.
 - `spec/glossary.yaml` (`spec/schemas/glossary.schema.json`) — machine-readable ubiquitous-language glossary, canonical terms, and forbidden wording patterns
 
+### Forge tokens
+
+`spec/forge_token.yaml` defines separate read and write token settings. Its `write`
+block supplies scopes, name prefix, keyring service and token directory for the
+write store; create it with `harnez forge token create --write`. Forgejo issue
+writes use that store, while the existing read token continues to serve reads.
+
+### Exec output truncation
+
+`spec/exec.yaml` defines the `truncate` block that `harnez exec` uses to cap the
+output shown to its caller. Its defaults are `enabled: true`, `max_output_bytes: 51200`
+(50KB), `max_output_lines: 2000`, `spill_dir: ""` (`os.TempDir()`) and
+`spill_prefix: "harnez-exec-"`. `spec/schemas/exec.schema.json` validates the file,
+and `internal/exec/spec.go` loads it. Per call, `--max-output-bytes` overrides the
+spec. `HARNEZ_EXEC_MAX_OUTPUT_BYTES` and `HARNEZ_EXEC_TRUNCATE` override it too,
+also as leading `VAR=val` prefixes on the command. Precedence is flag, then
+environment or prefix, then spec. A TTY stdout is left uncapped unless the cap is
+forced. Issue 771 records the decision.
+
 ### Project-local Harnez configuration
 Harnez repositories may also contain `.harnez/repo.yaml`, validated by
 `spec/schemas/repo.schema.json`. This is runtime project configuration, not an
@@ -99,7 +118,7 @@ subscription quota are nonnegative or null: zero means a measured free rate or
 zero quota, while null means unknown. In policy patches, null explicitly clears
 the field. A `version_pin` must equal the version in the same entry's identity
 when both are present; JSON Schema cannot compare those sibling fields, so
-`internal/modelcatalog.ValidatePolicyPins` checks the relationship after schema
+`modelcatalog.ValidatePolicyPins` checks the relationship after schema
 validation.
 
 Each fact may carry `disputed: true` when its evidence producer identifies a
