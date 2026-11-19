@@ -285,3 +285,15 @@ asciinema is not installed.
    - Add the `title` front matter like the sibling docs.
    - Say that the ZWJ probe's bytes are missing from playback, so playback shows no probe
      artifacts.
+
+**Canary (host, 2026-11-19), asciinema 3.2.1:**
+- `asciinema play -s 4 demo.cast` exits 0 in a 100x30 pty and in a smaller 60x20 pty. Its
+  output contains the last frame ("markers: 2") and no errors.
+- `asciinema play --help` lists v1, v2 and v3 as supported.
+- `asciinema convert -f asciicast-v2` converts the file cleanly (header `width` 100,
+  `height` 30; `r` events kept).
+- **Decision: keep v3.** Users who need v2 can convert it with asciinema.
+- Still unverified:
+  - asciinema-player on the web (taia's later need);
+  - how playback looks in the smaller terminal; the bytes are written, but nobody has looked
+    at it yet.
