@@ -243,6 +243,7 @@ type RichTextEditDefaults struct {
 	FileMode          uint32              `yaml:"file_mode"`
 	FinalNewline      bool                `yaml:"final_newline"`
 	CreateMissingFile bool                `yaml:"create_missing_file"`
+	FileTypes         FileTypesDefaults   `yaml:"file_types"`
 	ViewLabel         string              `yaml:"view_label"`
 	EditLabel         string              `yaml:"edit_label"`
 	UntitledName      string              `yaml:"untitled_name"`
@@ -428,6 +429,51 @@ func (d RichTextEditDefaults) Validate() error {
 		if label == "" {
 			return fmt.Errorf("rich_text_edit.popover_labels must not contain empty labels")
 		}
+	}
+	return d.FileTypes.validate()
+}
+
+// FileTypesDefaults maps file names to the edit modes of rich_text_edit.
+// Extensions start with a dot; plain_names match a whole base name.
+type FileTypesDefaults struct {
+	Default      string   `yaml:"default"`
+	ANSI         []string `yaml:"ansi"`
+	TUI          []string `yaml:"tui"`
+	Markdown     []string `yaml:"markdown"`
+	Plain        []string `yaml:"plain"`
+	PlainNames   []string `yaml:"plain_names"`
+	ControlGlyph string   `yaml:"control_glyph"`
+}
+
+func (t FileTypesDefaults) validate() error {
+	switch t.Default {
+	case "ansi", "tui", "markdown", "plain":
+	default:
+		return fmt.Errorf("rich_text_edit.file_types.default must be ansi, tui, markdown or plain")
+	}
+	for _, group := range []struct {
+		name string
+		exts []string
+	}{{"ansi", t.ANSI}, {"tui", t.TUI}, {"markdown", t.Markdown}, {"plain", t.Plain}} {
+		if len(group.exts) == 0 {
+			return fmt.Errorf("rich_text_edit.file_types.%s must list at least one extension", group.name)
+		}
+		for _, ext := range group.exts {
+			if len(ext) < 2 || !strings.HasPrefix(ext, ".") || strings.ContainsAny(ext, `/\`) {
+				return fmt.Errorf("rich_text_edit.file_types.%s has invalid extension %q", group.name, ext)
+			}
+		}
+	}
+	if len(t.PlainNames) == 0 {
+		return fmt.Errorf("rich_text_edit.file_types.plain_names must list at least one name")
+	}
+	for _, name := range t.PlainNames {
+		if name == "" || strings.ContainsAny(name, `/\`) {
+			return fmt.Errorf("rich_text_edit.file_types.plain_names has invalid name %q", name)
+		}
+	}
+	if t.ControlGlyph == "" {
+		return fmt.Errorf("rich_text_edit.file_types.control_glyph must not be empty")
 	}
 	return nil
 }

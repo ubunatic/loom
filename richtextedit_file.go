@@ -84,11 +84,13 @@ func IsMarkupPath(path string) bool {
 }
 
 // NewRichTextEditFromFile creates a RichTextEdit populated with content from path.
-// A .tui path is parsed as bracket markup and saved with ToMarkup; a markup
-// syntax error is returned with the path, line and column. Other paths use ANSI.
-// If path does not exist, it initializes an empty document bound to path.
-// It sets FilePath = path and ShowFileBar = true. Markup [image] tags show
-// their alt text; use NewRichTextEditFromFileWith to render images.
+// The file type follows the path (see spec file_types): .ansi and .ans load as
+// ANSI, .tui as bracket markup, and text types (Markdown, plain code and data)
+// load as text, so escape bytes stay literal and save back unchanged. A markup
+// syntax error is returned with the path, line and column. If path does not
+// exist, it initializes an empty document bound to path. It sets FilePath = path
+// and ShowFileBar = true. Markup [image] tags show their alt text; use
+// NewRichTextEditFromFileWith to render images.
 func NewRichTextEditFromFile(path string) (*RichTextEdit, error) {
 	return NewRichTextEditFromFileWith(path, MarkupOptions{})
 }
@@ -98,22 +100,30 @@ func NewRichTextEditFromFile(path string) (*RichTextEdit, error) {
 // Saving writes rendered images as styled cells, not as [image] tags.
 func NewRichTextEditFromFileWith(path string, opts MarkupOptions) (*RichTextEdit, error) {
 	doc := &RichDocument{}
+	fileType := richFileTypeForPath(path)
+	var format richFileFormat
 	data, err := os.ReadFile(path)
-	if err == nil && IsMarkupPath(path) {
+	switch {
+	case err == nil && fileType == richFileTUI:
 		doc, err = ParseMarkupWith(string(data), opts)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
-	} else if err == nil {
+	case err == nil && (fileType == richFileMarkdown || fileType == richFilePlain):
+		*doc, format = richDocumentFromText(string(data))
+	case err == nil:
 		doc.FromANSI(string(data))
-	} else if os.IsNotExist(err) && SpeccedDefaults.RichTextEdit.CreateMissingFile {
+	case os.IsNotExist(err) && SpeccedDefaults.RichTextEdit.CreateMissingFile:
 		doc.Lines = []RichLine{{}}
-	} else {
+		format.finalNewline = SpeccedDefaults.RichTextEdit.FinalNewline
+	default:
 		return nil, fmt.Errorf("read RichTextEdit file %q: %w", path, err)
 	}
 	edit := NewRichTextEdit(doc)
 	edit.FilePath = path
 	edit.ShowFileBar = true
+	edit.fileType = fileType
+	edit.fileFormat = format
 	edit.notifiedState = edit.DocState()
 	return edit, nil
 }
@@ -140,6 +150,7 @@ func (e *RichTextEdit) RequestClose() {
 func (e *RichTextEdit) Close() {
 	e.Document = &RichDocument{Lines: []RichLine{{}}}
 	e.FilePath = ""
+	e.fileType, e.fileFormat = richFileANSI, richFileFormat{}
 	e.LastSaveError = nil
 	e.Cursor = RichPosition{}
 	e.ClearSelection()
@@ -161,8 +172,10 @@ func (e *RichTextEdit) Save() error {
 
 // SaveAs serializes the document, writes it to path, and associates path only
 // after both serialization and writing succeed. Without SerializeDocument the
-// format follows path: .tui writes markup, anything else ANSI, so Save As
-// to another extension converts the document.
+// format follows the path type (spec file_types): .tui writes markup, .ansi and
+// .ans write SGR, and text types write visible text with no styles, so Save As
+// to another type converts the document. Styles stay in memory but are not
+// written to a text file.
 func (e *RichTextEdit) SaveAs(path string) error {
 	defer e.notifyStateChange()
 	if path == "" {
@@ -171,28 +184,34 @@ func (e *RichTextEdit) SaveAs(path string) error {
 	}
 	e.ensureDocument()
 	e.Document.normalize()
+	target := richFileTypeForPath(path)
+	format := e.saveFormat()
 	var data []byte
 	var err error
-	if e.SerializeDocument == nil && IsMarkupPath(path) {
-		data = []byte(e.Document.ToMarkup())
-	} else if e.SerializeDocument == nil {
-		text := e.Document.ToANSI()
-		if SpeccedDefaults.RichTextEdit.FinalNewline {
-			text += "\n"
-		}
-		data = []byte(text)
-	} else {
+	switch {
+	case e.SerializeDocument != nil:
 		data, err = e.SerializeDocument(e.Document)
 		if err != nil {
 			e.LastSaveError = fmt.Errorf("loom: serialize rich document: %w", err)
 			return e.LastSaveError
 		}
+	case target == richFileTUI:
+		data = []byte(e.Document.ToMarkup())
+	case target == richFileANSI:
+		text := e.Document.ToANSI()
+		if SpeccedDefaults.RichTextEdit.FinalNewline {
+			text += "\n"
+		}
+		data = []byte(text)
+	default:
+		data = []byte(richTextFileBytes(e.Document, format))
 	}
 	if err := os.WriteFile(path, data, os.FileMode(SpeccedDefaults.RichTextEdit.FileMode)); err != nil {
 		e.LastSaveError = fmt.Errorf("loom: write rich document %q: %w", path, err)
 		return e.LastSaveError
 	}
 	e.FilePath = path
+	e.fileType, e.fileFormat = target, format
 	e.LastSaveError = nil
 	e.savedDocument = cloneRichDocumentLines(e.Document)
 	return nil

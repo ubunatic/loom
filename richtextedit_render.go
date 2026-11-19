@@ -3,10 +3,6 @@
 
 package loom
 
-import (
-	"ubunatic.com/loom/measure"
-)
-
 // Draw renders visible lines and styled spans, scrolls the cursor (or, while
 // unfocused, a revealed highlight) into view, paints selected text, and places the terminal cursor when focused.
 func (e *RichTextEdit) Draw(c *Canvas, r Rect) {
@@ -156,8 +152,8 @@ func (e *RichTextEdit) drawLine(c *Canvas, rect Rect, line RichLine, lineIndex i
 	start, end := e.selectionLineBounds(lineIndex)
 	col, offset := 0, 0
 	for _, span := range line.Spans {
-		for _, cluster := range measure.Clusters(span.Text) {
-			w := measure.StringWidth(cluster)
+		for _, cluster := range richClusters(span.Text) {
+			text, w := richClusterDisplay(cluster)
 			runeCount := len([]rune(cluster))
 			selected := e.HasSelection && offset < end && offset+runeCount > start
 			x := rect.X + col - e.ScrollX
@@ -173,7 +169,7 @@ func (e *RichTextEdit) drawLine(c *Canvas, rect Rect, line RichLine, lineIndex i
 				if selected {
 					style = e.selectionStyle(style)
 				}
-				c.Set(x, rect.Y+lineIndex-e.ScrollY, Cell{Text: cluster, Style: style})
+				c.Set(x, rect.Y+lineIndex-e.ScrollY, Cell{Text: text, Style: style})
 			}
 			col += w
 			offset += runeCount

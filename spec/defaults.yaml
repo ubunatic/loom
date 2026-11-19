@@ -497,6 +497,17 @@ rich_text_edit:
   file_mode: 0o644
   final_newline: true
   create_missing_file: true
+  # File types decide what loom edit may style and how it saves (issue 488).
+  # ansi and tui keep styling; markdown and plain save text without SGR.
+  # Matching is case-insensitive; names are matched on the file's base name.
+  file_types:
+    default: markdown
+    ansi: [".ansi", ".ans"]
+    tui: [".tui"]
+    markdown: [".md", ".markdown", ".txt"]
+    plain: [".go", ".py", ".sh", ".bash", ".fish", ".js", ".ts", ".json", ".yaml", ".yml", ".toml", ".ini", ".conf", ".xml", ".html", ".css", ".c", ".h", ".rs", ".zig", ".mod", ".sum"]
+    plain_names: ["Makefile", "Dockerfile"]
+    control_glyph: "▯"
   view_label: "View"
   edit_label: "Edit"
   untitled_name: "Untitled"

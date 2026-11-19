@@ -113,6 +113,11 @@ type RichTextEdit struct {
 	boxSelection            *richBoxSelection
 	boxStrokeFG             Color
 	boxStrokeFGSet          bool
+
+	// fileType and fileFormat describe the file the document was loaded from or
+	// last saved to; they set which styles and menu items are offered.
+	fileType   richFileType
+	fileFormat richFileFormat
 }
 
 // NewRichTextEdit creates a rich text view for doc. A nil document is treated

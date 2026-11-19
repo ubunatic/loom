@@ -5,7 +5,6 @@ package loom
 
 import (
 	"strings"
-	"ubunatic.com/loom/measure"
 )
 
 func (e *RichTextEdit) ensureDocument() {
@@ -37,7 +36,7 @@ func richLineUnits(line RichLine) []richTextUnit {
 			}
 			continue
 		}
-		for _, cluster := range measure.Clusters(span.Text) {
+		for _, cluster := range richClusters(span.Text) {
 			n := len([]rune(cluster))
 			units = append(units, richTextUnit{start: offset, end: offset + n, text: cluster})
 			offset += n
