@@ -1,10 +1,10 @@
 # 488 — loom edit treats files by type: Markdown and plain text keep their format, ANSI styling only in .ansi
 
-**Status**: Draft
+**Status**: Open
 **Priority**: P2 (Medium)
 **Severity**: Major
 **Category**: Feature
-**Related**: 364, 306, 308, 441, 268, 305, 265, 465
+**Related**: 364, 306, 308, 441, 268, 305, 265, 465, 489
 
 ---
 
@@ -19,48 +19,66 @@ Today (checked at `79ff7717`): `richtextedit_file.go` `SaveAs` writes markup for
 `Document.ToANSI()` for any other path; load uses `FromANSI`. No type knows about Markdown.
 Editor settings live in `~/.config/loom/editor.yaml` (`editor_config.go`).
 
-## 2. Owner ideas (first draft, to be challenged before building)
+## 2. Owner ideas (first draft)
 - ANSI styling only for `.ansi` (and `.tui`) files.
 - `.md`: render a basic Markdown subset as styles and save it back as Markdown, best effort:
   `**bold**`, `*italic*`, `<ins>underline</ins>`, `~~strike~~`. Keep what cannot be rendered as
   plain text.
-- C-space menu shows only actions the current file type can save (no colours or boxes in
-  Markdown).
+- C-space menu shows only actions the current file type can save.
 - `loom edit` without a file opens in ANSI mode and offers `.ansi` on save. When the user
   picks another known type, offer: keep styles as MD, ANSI or TUI, or clear styles and save.
-- Unknown types and plain-text types (`.txt`, `.yaml`, `.json`, …) are treated as basic
-  Markdown.
+- Unknown types and plain-text types are treated as basic Markdown.
 
-## 3. Open questions for the owner (challenges)
-- **Round trip**: hiding `**`/`*` and re-serializing can rewrite source the user did not
-  touch (`*` vs `_`, `* bullet` vs `- bullet`, escaped `\*`, code spans, fenced code). Proposal:
-  lines the user did not edit are written back byte-identical; only edited lines are
-  re-serialized. Alternative: show markers in the text with live styling (no hidden syntax),
-  which makes the round trip trivially lossless.
-- **Markdown in data files**: `*` and `_` are common in YAML (`*alias`), globs (`**/*.go`),
-  JSON strings and source code. Rendering them as emphasis there would hide characters and
-  change meaning on save. Proposal: plain mode (no styling actions, no rendering) for known
-  code and data types; basic Markdown only for `.md` and perhaps extensionless or unknown
-  `.txt` files.
-- **Underline**: `<ins>` is HTML, not CommonMark; fine for GitHub/Forgejo, shown as raw tags in
-  other viewers. Confirm.
-- **Inside code fences**: no rendering, text kept verbatim.
-- **No-arg flow**: overlaps 305 (Ctrl+N new file) and 268 (Save as). Decide where the
-  convert prompt lives.
+## Decision
+Taken by the host in decide mode (2026-11-19), answering the open questions; reversible.
 
-## 4. Implementation & Verification Plan
+1. **File types** (chosen from the path, case-insensitive):
+   - `ansi`: `.ansi`, `.ans` — full styling, saved as SGR (today's behaviour).
+   - `tui`: `.tui` — full styling, saved as markup (today's behaviour).
+   - `markdown`: `.md`, `.markdown`, `.txt`, unknown extensions and no extension — basic subset.
+   - `plain`: known code and data types (`.go .py .sh .bash .fish .js .ts .json .yaml .yml .toml
+     .ini .conf .xml .html .css .c .h .rs .zig .mod .sum`, `Makefile`, `Dockerfile`) — no
+     rendering, no styling actions. Reason: `*alias` in YAML, `**/*.go` globs and `_`/`*` in
+     code would be hidden or rewritten; plain mode is lossless. This narrows the owner's "txt,
+     yaml, json are basic Markdown" to text-like files only.
+   - The extension list lives in the spec (`spec/defaults.yaml`), not in Go code (docs/Spec.md).
+2. **Round trip (lossless by construction)**: on load, keep each source line next to its rendered
+   form. On save, a line whose rendered content (text plus styles) equals a loaded line's
+   rendered content is written as that original source line, byte for byte; only lines the user
+   changed are serialized with canonical markers (`**`, `*`, `<ins>`, `~~`). Match by content
+   (multiset), not by index, so inserted or deleted lines do not shift the mapping.
+3. **What is rendered**: only the four inline styles above, and only when the line parses
+   cleanly: markers balanced, not inside inline code spans, not escaped (`\*`), and
+   parse → serialize → parse gives the same result. Anything else stays plain text with its
+   markers visible. Headings, lists, quotes, tables, links and HTML other than `<ins>`/`<u>`
+   stay plain text. Lines inside fenced code blocks (```` ``` ````, `~~~`) are never rendered.
+4. **Underline**: write `<ins>…</ins>`; accept `<u>…</u>` on load (owner's choice; GitHub and
+   Forgejo render `<ins>`).
+5. **Menu and keys follow the type**: `markdown` offers bold, italic, underline, strike and
+   clear style; colours, boxes and other ANSI-only items are hidden. `plain` hides all styling
+   items and style keys do nothing (no SGR, no notice spam). `ansi`/`tui` unchanged.
+6. **Serializer bugs** (all types): no lone trailing `ESC[0m` line; no default `ESC[39m ESC[49m`
+   or leading `ESC[0m` repeated per span (306 regression check). ANSI output still ends styled
+   text with one reset, on the last styled line.
+7. **No file argument / Save As**: no-arg opens in `ansi` mode and Save As proposes
+   `untitled.ansi`. When Save As targets a type that cannot hold the document's styles, show one
+   prompt: keep styles as Markdown (only if the styles fit the subset), ANSI or TUI (each fixes
+   the extension), or clear styles and save as is, or cancel. Ctrl+N stays in 305.
+
+## 3. Implementation & Verification Plan
 /goal `loom edit` never writes ANSI escape codes into files whose type does not support them,
-offers only the styling actions the file type can save, and round-trips the agreed basic
-Markdown subset in `.md` files without changing unedited text. Start with the owner's answers to
-section 3; stop and report when blocked on a format or UX decision or a denied permission; on a
-loop or no progress, clear the goal and write a failure report here.
+offers only the styling actions the file type can save, and round-trips the basic Markdown
+subset in Markdown files without changing unedited lines (Decision 1-7). Stop and report when
+blocked on a format or UX decision or a denied permission; on a loop or no progress, clear the
+goal and write a failure report here.
 
-- M0: owner answers section 3; record decisions here, then set Status Open.
-- M1: file-type model (ansi, tui, markdown, plain) chosen from the path; non-ANSI types never
-  save SGR; the C-space menu and style keys follow the type; reproduction test from the scratch
-  file first (styled save of a `.md`, trailing `ESC[0m`, repeated default codes; check whether
-  306 regressed).
-- M2: Markdown subset render and save, with the round-trip rule from M0; golden tests on a
-  Markdown file with lists, code fences and HTML.
-- M3: no-arg ANSI mode and the convert-on-save prompt.
+- M1 (file types and safe save): file-type model (Decision 1) with the spec list; `plain` and
+  `markdown` never write SGR; menu and style keys follow the type (Decision 5); serializer bugs
+  (Decision 6). Reproduction tests first: styled save of a `.md` and a `.yaml`, trailing
+  `ESC[0m`, repeated default codes. Until M2 lands, `markdown` behaves like `plain`.
+- M2 (Markdown subset): render and save per Decision 2-4; golden tests on a Markdown file with
+  lists, a fenced block, inline code, `\*`, `**/*.go`, `<ins>`, unbalanced markers; a test that
+  an untouched file saves byte-identical; a test that editing one line changes only that line.
+- M3 (no-arg and convert prompt): Decision 7, reusing the Save As dialog (268).
+- Owner check after M1 and M2 with files in `.harnez/scratch/` (owner runs `loom edit` on them).
 - Re-check live code and recent commits first; the save path may have moved.

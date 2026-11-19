@@ -4,7 +4,7 @@
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Feature
-**Related**: 464, 194, 257, 441, 415
+**Related**: 464, 194, 257, 441, 415, 473, 488, 489
 
 ---
 
@@ -53,3 +53,17 @@ the goal and write a failure report.
 - M2 (canary first): probe multi-type clipboard offers on the owner's Wayland session; if one
   works, add text/html or text/markdown alongside text/plain, else record the result here.
 - Re-check live code first; 464 may have landed and changed the paste path.
+
+## Owner addendum (2026-11-19): clipboard backend setting
+
+Owner request: Ctrl+C/V/X use the terminal's copy/paste, the system clipboard, or both, chosen
+in the loom config. Decision (host, decide mode):
+- Key `clipboard` in `~/.config/loom/editor.yaml` (the existing editor config; there is no
+  `config.yaml`), value spec-defined in `spec/defaults.yaml`:
+  - `terminal`: copy/cut write OSC 52; Ctrl+V uses loom's internal clip, and the terminal's
+    own paste (bracketed, Ctrl+Shift+V) stays the way to paste foreign text.
+  - `system`: copy/cut and Ctrl+V use the local clipboard helper (Wayland/X11/macOS); no OSC 52.
+  - `both` (default): copy/cut write OSC 52 and the local helper when present; Ctrl+V reads the
+    local helper, else the internal clip.
+- Every mode falls back to the internal clip when its backend is missing (rule above).
+- The primary selection (middle-click) is 489 and reuses this backend and setting.
