@@ -74,3 +74,40 @@ in the loom config. Decision (host, decide mode):
   copy/cut/paste keys onto the spec bindings so both widgets share one source (docs/Spec.md),
   keeping 436's contract: selected Ctrl+C copies and is consumed, unselected is `Ignored()`
   (tests `TestTextEntryHasSelectionHostCopyRouting`, gallery `TestTextEntryDemoCtrlCPolicy`).
+
+## Searcher findings (2026-11-20, haiku:low, read-only; at `d5cabae4`)
+- RichTextEdit copy/cut/paste: `richtextedit_input.go:168-185` via spec bindings;
+  `copySelectionOrWord` (`richtextedit_clipboard.go:9-30`) fills only `e.clipboard`
+  (`richtextedit.go:108`); no OSC 52, no writer field. 464 (`ConsumePaste` for RichTextEdit)
+  has not landed.
+- OSC 52: `WriteOSC52` (`clipboard.go:11-15`, write-only); `bindClipboardTree`
+  (`clipboard.go:24-48`) binds `SetClipboardWriter`/`setClipboardWriter` but walks only Tabs,
+  Stack, Grid, Frame (Split, Popup and others are skipped); Pane binds it at
+  `pane_run.go:111-115`. TextEntry writer at `text_entry.go:118,350,1034-1036`.
+- TextEntry hard-codes `ctrl-c/x/v` (`text_entry.go:528-548`); spec has
+  `copy: [ctrl-c, ctrl-insert]`, `cut: [ctrl-x, shift-delete]`, `paste: [ctrl-v, shift-insert]`
+  (`spec/defaults.yaml:442-444`).
+- Editor config: `EditorConfig` (`editor_config.go:28-32`), schema
+  `spec/schemas/editor.schema.json` has `additionalProperties: false`; `editor:` spec block at
+  `spec/defaults.yaml:171`.
+- No existing code runs `wl-copy`/`wl-paste`/`xclip`/`xsel`/`pbcopy`; no exec helper feeds
+  stdin. **None of these helpers is installed on the owner's machine** (Wayland and X11
+  displays are present).
+- 473 gates child OSC 52 in `internal/session/session.go:764,782-784`; `loom edit` inside a
+  `loom session` tab writes OSC 52 through that path (unverified).
+
+## Decision (host, 2026-11-20)
+1. M1 scope: OSC 52 copy/cut for RichTextEdit; the paste rule (internal rich clip when it still
+   matches the last copy, else system text when a helper exists, else internal clip); the
+   `clipboard: terminal|system|both` setting (default `both`) in spec, schema, `EditorConfig`;
+   a local-helper backend behind an interface (fixed argv, data on stdin, no shell, size cap,
+   sanitised reads, Wayland `wl-copy`/`wl-paste`, X11 `xclip`, macOS `pbcopy`/`pbpaste`),
+   tested with a stub; a missing helper falls back silently.
+2. Fix the library: `bindClipboardTree` reaches every container (a children interface or the
+   existing widget walk), not a fixed type list.
+3. TextEntry reads copy/cut/paste from spec bindings (436 Pre-Work); it gains the
+   insert/delete variants; 436's contract and tests stay green.
+4. No OSC 52 *read* (no opt-in in M1).
+5. M2 (multi-type rich clip) stays canary-first and is **blocked on the owner installing
+   `wl-clipboard`** (or `xclip`); record the probe result here when it runs. Owner check of M1
+   in foot and inside a `loom session` tab (473 interplay).
