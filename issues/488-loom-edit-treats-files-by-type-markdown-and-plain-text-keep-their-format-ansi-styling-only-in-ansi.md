@@ -317,3 +317,16 @@ reload; a typed plain fence opener starts a fence on reload; search matches rend
     wish is out of scope.
 25. Markdown → ANSI writes text bytes verbatim, including literal ESC bytes from a damaged
     file (they become real SGR in the `.ansi` file). Pin that with a test; no prompt.
+
+## M3 review round 1 (host, 2026-11-20)
+Host regenerated the API snapshot (`91a0ba26`: 11 spec fields, `SaveAs` doc). Host
+`go test . ./internal/editor ./specdefaults ./internal/apitest`: editor, specdefaults, apitest
+ok; root FAIL in two existing tests (do not change their assertions):
+1. `TestRichTextEditFileBarKeyboardSaveAndPathlessSaveAs` (`richtextedit_filebar_test.go:227`):
+   typing a name after the `untitled.ansi` prefill gives `untitled.ansicreated.ansi`. The
+   prefill must be replaced by the first typed character (select it, as file dialogs do).
+2. `TestRichTextEditSaveAsPopupDrawsBoundedBorderAndRoutesEvents` (`:294`): the extension
+   button appends to the prefill (`untitled.ansi.ansi`). An extension button replaces an
+   existing known extension instead of appending.
+3. Nit: the `SaveAs` doc comment names the unexported `convertNeeded`; describe the rule
+   instead of naming an unexported identifier in public docs.
