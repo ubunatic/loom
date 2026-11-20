@@ -3304,9 +3304,10 @@ func (d *RichDocument) FromANSI(input string)
 
 func (d RichDocument) ToANSI() string
     ToANSI serializes visible text and SGR styling. Each span emits only the
-    codes that change from the previous span, and a styled line ends with one
-    reset before its line break. Empty spans emit nothing. Pill labels are
-    serialized as text; semantic metadata remains in the document.
+    codes that change from the previous span. A reset closes styled text before
+    each line break, so a line that ends in plain text has no reset. Empty spans
+    emit nothing. Pill labels are serialized as text; semantic metadata remains
+    in the document.
 
 func (d RichDocument) ToMarkup() string
     ToMarkup serializes d as .tui bracket markup. Each styled span becomes one
@@ -3356,6 +3357,7 @@ type RichTextEdit struct {
 	// cursor. A highlight with Reveal set is kept in view while unfocused.
 	Highlights  []RichTextHighlight
 	ActiveStyle Style
+
 	ScrollX     int
 	ScrollY     int
 	ShowCursor  bool
@@ -3523,6 +3525,10 @@ func (e *RichTextEdit) SetFocus(focused bool)
 
 func (e *RichTextEdit) SetSelection(from, to RichPosition)
     SetSelection sets a half-open selection range in rune offsets.
+
+func (e *RichTextEdit) StyleNotice() string
+    StyleNotice returns why the last style key or edit was refused in a Markdown
+    file, or "" when nothing was refused since the last key.
 
 func (e *RichTextEdit) StyledFile() bool
     StyledFile reports whether the file keeps colour and box styling (ansi and
