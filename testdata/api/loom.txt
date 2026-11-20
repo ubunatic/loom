@@ -1647,7 +1647,8 @@ func (p *FilePicker) Entries() []FileEntry
     Entries returns the selectable or navigable entries currently shown.
 
 func (p *FilePicker) FileName() string
-    FileName returns the destination name entered in save mode.
+    FileName returns the destination name entered in save mode. An empty name
+    field returns NamePlaceholder, the name that Enter saves under.
 
 func (p *FilePicker) List() *Choice
     List returns the underlying Choice for host customization.
@@ -1673,6 +1674,9 @@ type FilePickerOptions struct {
 	Mode FilePickerMode
 	// FileName seeds the destination name in save mode.
 	FileName string
+	// NamePlaceholder is a dim hint shown while the save name field is empty. Enter
+	// with an empty field saves under this name, and FileName returns it.
+	NamePlaceholder string
 	// FocusFileName starts save mode with the destination name field focused.
 	FocusFileName bool
 	// Patterns are filepath.Match globs applied to file names; directories are never filtered.
@@ -3514,13 +3518,13 @@ func (e *RichTextEdit) Save() error
 
 func (e *RichTextEdit) SaveAs(path string) error
     SaveAs serializes the document, writes it to path, and associates path only
-    after both serialization and writing succeed. Without SerializeDocument
-    the format follows the path type (spec file_types): .tui writes markup,
-    .ansi and .ans write SGR, and text types write visible text with no styles,
-    so Save As to another type converts the document. Styles are dropped in a
-    text file: the save picker asks first when a text target would drop them
-    (see convertNeeded), but a direct SaveAs call writes the type's bytes
-    without asking.
+    after both serialization and writing succeed. Without SerializeDocument the
+    format follows the path type (spec file_types): .tui writes markup, .ansi
+    and .ans write SGR, and text types write visible text with no styles, so
+    Save As to another type converts the document. A text file drops styles: the
+    save picker asks first when the picked name would drop them (a plain-text
+    name drops every style; a Markdown name drops any style the subset cannot
+    keep), but a direct SaveAs call writes the type's bytes without asking.
 
 func (e *RichTextEdit) SetFocus(focused bool)
     SetFocus sets the editor focus state.
