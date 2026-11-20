@@ -25,6 +25,9 @@ type FilePickerOptions struct {
 	Mode FilePickerMode
 	// FileName seeds the destination name in save mode.
 	FileName string
+	// NamePlaceholder is a dim hint shown while the save name field is empty. Enter
+	// with an empty field saves under this name, and FileName returns it.
+	NamePlaceholder string
 	// FocusFileName starts save mode with the destination name field focused.
 	FocusFileName bool
 	// Patterns are filepath.Match globs applied to file names; directories are never filtered.
@@ -46,12 +49,9 @@ type FilePicker struct {
 	list      *Choice
 	fileName  *TextInput
 	nameFocus bool
-	// nameSelected marks the seeded name as selected: typed text replaces it and
-	// backspace clears it. Focusing the name field selects it; a caret key drops it.
-	nameSelected bool
-	lastRect     Rect
-	listRect     Rect
-	done         bool
+	lastRect  Rect
+	listRect  Rect
+	done      bool
 }
 
 // NewFilePicker reads dir and creates a reusable file or directory picker.
@@ -68,8 +68,8 @@ func NewFilePicker(dir string, options FilePickerOptions) (*FilePicker, error) {
 	if options.Mode == FilePickerSave {
 		p.fileName = NewTextInput(options.FileName)
 		p.fileName.Prompt = "Name: "
+		p.fileName.Placeholder = options.NamePlaceholder
 		p.nameFocus = options.FocusFileName
-		p.nameSelected = p.nameFocus && options.FileName != ""
 	}
 	if options.Style != (ChoiceStyle{}) {
 		p.list.Style = options.Style
@@ -95,12 +95,16 @@ func (p *FilePicker) Entries() []FileEntry { return append([]FileEntry(nil), p.e
 // List returns the underlying Choice for host customization.
 func (p *FilePicker) List() *Choice { return p.list }
 
-// FileName returns the destination name entered in save mode.
+// FileName returns the destination name entered in save mode. An empty name field
+// returns NamePlaceholder, the name that Enter saves under.
 func (p *FilePicker) FileName() string {
 	if p.fileName == nil {
 		return ""
 	}
-	return p.fileName.Value()
+	if name := p.fileName.Value(); name != "" {
+		return name
+	}
+	return p.options.NamePlaceholder
 }
 
 // Selected returns the current directory entry, if one is selected.
@@ -190,7 +194,6 @@ func (p *FilePicker) activate() {
 	if p.options.Mode == FilePickerSave && entry.Kind == FileKindRegular {
 		p.fileName.SetValue(entry.Name)
 		p.nameFocus = true
-		p.nameSelected = true
 		p.updateFocus()
 		return
 	}
@@ -259,7 +262,7 @@ func (p *FilePicker) ConsumeKey(e KeyEvent) EventResult {
 	}
 	if e.Is("backspace") {
 		if p.fileName != nil && p.nameFocus {
-			return p.nameKey(e)
+			return p.fileName.ConsumeKey(e)
 		}
 		if p.list.Query() != "" {
 			return p.list.ConsumeKey(e)
@@ -269,7 +272,7 @@ func (p *FilePicker) ConsumeKey(e KeyEvent) EventResult {
 	}
 	if e.Is("enter") {
 		if p.fileName != nil && p.nameFocus {
-			name := p.fileName.Value()
+			name := p.FileName()
 			if name == "" {
 				return Handled()
 			}
@@ -287,11 +290,12 @@ func (p *FilePicker) ConsumeKey(e KeyEvent) EventResult {
 		return p.list.ConsumeKey(e)
 	}
 	if p.fileName != nil && e.Is("tab", "shift-tab") {
-		p.setNameFocus(!p.nameFocus)
+		p.nameFocus = !p.nameFocus
+		p.updateFocus()
 		return Handled()
 	}
 	if p.fileName != nil && p.nameFocus {
-		return p.nameKey(e)
+		return p.fileName.ConsumeKey(e)
 	}
 	return p.list.ConsumeKey(e)
 }
@@ -302,7 +306,13 @@ func (p *FilePicker) ConsumeMouse(e MouseEvent) EventResult {
 		return Ignored()
 	}
 	if e.Action == MousePress && e.Button == MouseLeft {
-		p.setNameFocus(p.fileName != nil && e.Y == p.lastRect.H-1)
+		if p.fileName != nil && e.Y == p.lastRect.H-1 {
+			p.nameFocus = true
+			p.updateFocus()
+		} else {
+			p.nameFocus = false
+			p.updateFocus()
+		}
 	}
 	if p.fileName != nil && e.Y == p.lastRect.H-1 {
 		return Handled()
@@ -314,32 +324,6 @@ func (p *FilePicker) ConsumeMouse(e MouseEvent) EventResult {
 
 func (p *FilePicker) updateFocus() {
 	p.list.SetFocus(!p.nameFocus)
-}
-
-// setNameFocus moves focus between the directory list and the name field.
-// Focusing the name field selects a seeded name, so the first typed text replaces
-// it, as in file dialogs. Moving focus within the field keeps the selection.
-func (p *FilePicker) setNameFocus(on bool) {
-	if on && !p.nameFocus {
-		p.nameSelected = p.fileName != nil && p.fileName.Value() != ""
-	}
-	p.nameFocus = on
-	p.updateFocus()
-}
-
-// nameKey edits the name field. While the name is selected, typed text replaces
-// it and backspace or delete clears it. Any other key drops the selection and
-// edits at the caret.
-func (p *FilePicker) nameKey(e KeyEvent) EventResult {
-	selected := p.nameSelected
-	p.nameSelected = false
-	if selected && (e.Text != "" || e.Is("backspace", "delete")) {
-		p.fileName.SetValue("")
-		if e.Text == "" {
-			return Handled()
-		}
-	}
-	return p.fileName.ConsumeKey(e)
 }
 
 var _ Widget = (*FilePicker)(nil)

@@ -152,7 +152,7 @@ func (e *RichTextEdit) clearStyles() {
 
 // reopenSavePicker returns to the save picker with the name the user typed.
 func (e *RichTextEdit) reopenSavePicker(picked string) {
-	if err := e.openSavePickerAt(filepath.Dir(picked), filepath.Base(picked)); err != nil {
+	if err := e.openSavePickerAt(filepath.Dir(picked), filepath.Base(picked), ""); err != nil {
 		e.LastSaveError = err
 	}
 }

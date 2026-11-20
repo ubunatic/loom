@@ -163,7 +163,7 @@ Loom extracts common terminal file-browsing and launch operations into clean, po
 ### Reusable File Picker (`loom.FilePicker`)
 `FilePicker` browses directories using `ReadDirectory`, filters files with `filepath.Match` patterns, and calls `OnSelect` with the chosen path. File mode navigates directories and selects regular files; directory mode selects directories and filters out files. Esc calls `OnCancel`; backspace navigates to the parent directory when the filter is empty.
 
-`FilePickerSave` adds a filename field and calls `OnSave` (or `OnSelect`) with
+`FilePickerSave` adds a filename field (`NamePlaceholder` shows a dim hint while it is empty) and calls `OnSave` (or `OnSelect`) with
 the destination path. A divider separates the directory search/list from the
 filename field. Tab and Shift+Tab switch focus and cursor between the filename
 field and directory search; set `FocusFileName` to start with the filename field
@@ -445,7 +445,7 @@ with arrow keys or the mouse wheel; clicking its backdrop closes it. F10 and
 Ctrl+Q quit the gallery. Hosts check `ModalOpen()` and route input to the editor
 first while a popup is open, including mouse events outside the editor bounds.
 The save picker opens as a bounded, bordered popup with directory search active;
-clicking outside closes it. Focusing its name field (Tab or a click) selects the seeded name, so typed text replaces it, backspace clears it, and a caret key keeps the text and drops the selection. `Save` and `SaveAs` pick the format from the path (see File types below) unless
+clicking outside closes it. A pathless document opens with an empty name field that shows `untitled_file_name` as a dim placeholder (`FilePickerOptions.NamePlaceholder`); typing starts a fresh name, and Enter with the field empty saves under the placeholder. `FilePicker.FileName()` returns the placeholder while the field is empty. `Save` and `SaveAs` pick the format from the path (see File types below) unless
 `SerializeDocument` supplies an application format.
 Save errors remain available in `LastSaveError` and appear in the file bar.
 

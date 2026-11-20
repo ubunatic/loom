@@ -600,3 +600,22 @@ func TestRichTextEditPathlessSaveProposesUntitledANSI(t *testing.T) {
 		t.Fatalf("proposed name = %q, want untitled.ansi", got)
 	}
 }
+
+func TestRichTextEditPathlessSaveEnterOnEmptyNameWritesPlaceholder(t *testing.T) {
+	t.Chdir(t.TempDir())
+	edit := NewRichTextEdit(nil)
+	if err := edit.Save(); err != nil {
+		t.Fatalf("Save without path: %v", err)
+	}
+	if got := edit.savePicker.fileName.Value(); got != "" {
+		t.Fatalf("pathless name field = %q, want empty so the placeholder shows", got)
+	}
+	edit.savePicker.ConsumeKey(KeyEvent{Key: "tab"})
+	edit.savePicker.ConsumeKey(KeyEvent{Key: "enter"})
+	if edit.FilePath != "untitled.ansi" || edit.savePicker != nil {
+		t.Fatalf("Enter on empty name set path %q, picker %v; want untitled.ansi and no picker", edit.FilePath, edit.savePicker)
+	}
+	if _, err := os.Stat("untitled.ansi"); err != nil {
+		t.Fatalf("Enter on empty name did not write untitled.ansi: %v", err)
+	}
+}

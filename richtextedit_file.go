@@ -256,19 +256,22 @@ func cloneRichDocumentLines(doc *RichDocument) []RichLine {
 
 // openSavePicker opens the save destination picker for the document. A document
 // with a path starts in its directory with its file name; a pathless document
-// starts in the working directory with the spec untitled_file_name.
+// starts in the working directory with an empty name field that shows the spec
+// untitled_file_name as a placeholder, which Enter saves under.
 func (e *RichTextEdit) openSavePicker() error {
 	if e.FilePath == "" {
-		return e.openSavePickerAt(".", SpeccedDefaults.RichTextEdit.UntitledFileName)
+		return e.openSavePickerAt(".", "", SpeccedDefaults.RichTextEdit.UntitledFileName)
 	}
-	return e.openSavePickerAt(filepath.Dir(e.FilePath), filepath.Base(e.FilePath))
+	return e.openSavePickerAt(filepath.Dir(e.FilePath), filepath.Base(e.FilePath), "")
 }
 
-// openSavePickerAt opens the save picker in directory with name in its name field.
-func (e *RichTextEdit) openSavePickerAt(directory, name string) error {
+// openSavePickerAt opens the save picker in directory with name seeding its name
+// field and placeholder shown while that field is empty.
+func (e *RichTextEdit) openSavePickerAt(directory, name, placeholder string) error {
 	picker, err := NewFilePicker(directory, FilePickerOptions{
-		Mode:     FilePickerSave,
-		FileName: name,
+		Mode:            FilePickerSave,
+		FileName:        name,
+		NamePlaceholder: placeholder,
 		OnSave: func(path string) error {
 			if e.convertNeeded(path) {
 				e.savePicker = nil
