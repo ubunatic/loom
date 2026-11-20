@@ -1,6 +1,6 @@
 # 488 — loom edit treats files by type: Markdown and plain text keep their format, ANSI styling only in .ansi
 
-**Status**: Open
+**Status**: Closed — M1-M3 delivered and merged in PR 98 (5274d31d): file types from spec (plain/markdown never get SGR, literal escape bytes, line endings kept), minimal ToANSI SGR, Markdown subset with unedited lines byte-identical (LCS), tab stops, untitled.ansi placeholder and Save As prompt with overwrite confirmation; host make test green apart from sandbox-only baseline failures; owner manual checks M1, M2, M3 all pass (2026-11-20)
 **Priority**: P2 (Medium)
 **Severity**: Major
 **Category**: Feature
@@ -362,3 +362,9 @@ Goal check: no SGR in non-ANSI files (M1), only savable style actions per type (
 Markdown round trip keeps unedited lines byte-identical (M2), no-arg ansi mode and the
 Save As prompt with overwrite confirmation (M3). Close after the owner's manual checks
 (`.harnez/scratch/488-m1/`, `488-m2/`, `488-m3/`).
+
+## Owner check M1 (2026-11-20): pass
+Owner ran `loom edit` on `.harnez/scratch/488-m1/`: data.yaml (plain, no styling, one-line diff), notes.md (escape bytes as `▯`, one-line diff), art.ansi (clean SGR on save): all lgtm.
+
+## Owner check M2 (2026-11-20): pass
+Owner ran `loom edit` on `.harnez/scratch/488-m2/guide.md`: subset renders (incl. nested, block lines, literal code/escapes/globs/fence, tab stop), untouched save gives an empty diff, styling/typing/Enter edits change only touched lines with canonical markers: all lgtm.
