@@ -445,7 +445,7 @@ with arrow keys or the mouse wheel; clicking its backdrop closes it. F10 and
 Ctrl+Q quit the gallery. Hosts check `ModalOpen()` and route input to the editor
 first while a popup is open, including mouse events outside the editor bounds.
 The save picker opens as a bounded, bordered popup with directory search active;
-clicking outside closes it. `Save` and `SaveAs` pick the format from the path (see File types below) unless
+clicking outside closes it. Focusing its name field (Tab or a click) selects the seeded name, so typed text replaces it, backspace clears it, and a caret key keeps the text and drops the selection. `Save` and `SaveAs` pick the format from the path (see File types below) unless
 `SerializeDocument` supplies an application format.
 Save errors remain available in `LastSaveError` and appear in the file bar.
 

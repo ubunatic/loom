@@ -363,3 +363,74 @@ func TestFilePickerSingleClickSelectsRowsBeyondText(t *testing.T) {
 		}
 	}
 }
+
+func TestFilePickerSaveNameFirstTypedTextReplacesSeededName(t *testing.T) {
+	picker, err := NewFilePicker(t.TempDir(), FilePickerOptions{Mode: FilePickerSave, FileName: "untitled.ansi", FocusFileName: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range "created.ansi" {
+		picker.ConsumeKey(KeyEvent{Text: string(r)})
+	}
+	if got := picker.FileName(); got != "created.ansi" {
+		t.Fatalf("typed name over seed = %q, want created.ansi", got)
+	}
+}
+
+func TestFilePickerSaveNameTabSelectsSeededNameAndExtensionReplacesIt(t *testing.T) {
+	picker, err := NewFilePicker(t.TempDir(), FilePickerOptions{Mode: FilePickerSave, FileName: "untitled.ansi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	picker.ConsumeKey(KeyEvent{Key: "tab"})
+	for _, r := range "notes.txt" {
+		picker.ConsumeKey(KeyEvent{Text: string(r)})
+	}
+	if got := picker.FileName(); got != "notes.txt" {
+		t.Fatalf("name after Tab and typed extension = %q, want notes.txt (no append to untitled.ansi)", got)
+	}
+}
+
+func TestFilePickerSaveNameCaretKeyDropsSelectionAndKeepsSeed(t *testing.T) {
+	picker, err := NewFilePicker(t.TempDir(), FilePickerOptions{Mode: FilePickerSave, FileName: "untitled.ansi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	picker.ConsumeKey(KeyEvent{Key: "tab"})
+	picker.ConsumeKey(KeyEvent{Key: "end"})
+	picker.ConsumeKey(KeyEvent{Text: "!"})
+	if got := picker.FileName(); got != "untitled.ansi!" {
+		t.Fatalf("name after End and typed text = %q, want untitled.ansi!", got)
+	}
+}
+
+func TestFilePickerSaveNameBackspaceClearsSelectedSeed(t *testing.T) {
+	picker, err := NewFilePicker(t.TempDir(), FilePickerOptions{Mode: FilePickerSave, FileName: "untitled.ansi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	picker.ConsumeKey(KeyEvent{Key: "tab"})
+	picker.ConsumeKey(KeyEvent{Key: "backspace"})
+	if got := picker.FileName(); got != "" {
+		t.Fatalf("name after backspace over selected seed = %q, want empty", got)
+	}
+	picker.ConsumeKey(KeyEvent{Text: "a"})
+	if got := picker.FileName(); got != "a" {
+		t.Fatalf("name after typing into cleared field = %q, want a", got)
+	}
+}
+
+func TestFilePickerSaveNameRefocusSelectsSeedAgain(t *testing.T) {
+	picker, err := NewFilePicker(t.TempDir(), FilePickerOptions{Mode: FilePickerSave, FileName: "untitled.ansi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	picker.ConsumeKey(KeyEvent{Key: "tab"})
+	picker.ConsumeKey(KeyEvent{Key: "end"})
+	picker.ConsumeKey(KeyEvent{Key: "shift-tab"})
+	picker.ConsumeKey(KeyEvent{Key: "tab"})
+	picker.ConsumeKey(KeyEvent{Text: "x"})
+	if got := picker.FileName(); got != "x" {
+		t.Fatalf("name after leaving and re-entering the field = %q, want x", got)
+	}
+}
