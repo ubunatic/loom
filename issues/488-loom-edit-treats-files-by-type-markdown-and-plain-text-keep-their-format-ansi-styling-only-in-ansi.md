@@ -365,3 +365,6 @@ Save As prompt with overwrite confirmation (M3). Close after the owner's manual 
 
 ## Owner check M1 (2026-11-20): pass
 Owner ran `loom edit` on `.harnez/scratch/488-m1/`: data.yaml (plain, no styling, one-line diff), notes.md (escape bytes as `▯`, one-line diff), art.ansi (clean SGR on save): all lgtm.
+
+## Owner check M2 (2026-11-20): pass
+Owner ran `loom edit` on `.harnez/scratch/488-m2/guide.md`: subset renders (incl. nested, block lines, literal code/escapes/globs/fence, tab stop), untouched save gives an empty diff, styling/typing/Enter edits change only touched lines with canonical markers: all lgtm.
