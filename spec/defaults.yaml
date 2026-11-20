@@ -513,11 +513,9 @@ rich_text_edit:
     # Help section that lists colour, box and style keys; text files hide it.
     styling_help_title: "Formatting"
     # Label prefixes of help rows a Markdown file hides: colour and drawing.
-    markdown_help_hidden: ["Color picker:", "While drawing:"]
-    # Status shown when a Markdown edit would not save and load unchanged.
-    style_refused_notice: "Edit refused: Markdown would not read back the same text"
-    # Status shown when a Markdown style key has no selection to style.
-    style_needs_selection_notice: "Select text first: Markdown styles apply to a selection"
+    markdown_help_hidden: ["Color picker:", "While drawing:", "Frame and Link"]
+    # Status shown when a Markdown style would not save and load unchanged.
+    style_refused_notice: "Style refused: Markdown would not read back the same text"
   view_label: "View"
   edit_label: "Edit"
   untitled_name: "Untitled"
@@ -617,7 +615,8 @@ rich_text_edit:
         - {keys: ["ctrl-b"], label: "Bold"}
         - {keys: ["tab", "ctrl-i"], label: "Italic (selected text)"}
         - {keys: ["ctrl-u"], label: "Underline"}
-        - {keys: ["ctrl-space"], label: "Formatting popover (opens focused at B; Up/Down enters auto-shown bar; either arrow closes a focused bar; closing clears selection; plain Left/Right collapse selection; b/B, i/I, u/U, s/S; f/F Frame; l/L Link disabled; Enter applies; ≡ Select all keeps its selection; Esc closes)"}
+        - {keys: ["ctrl-space"], label: "Formatting popover (opens focused at B; Up/Down enters auto-shown bar; either arrow closes a focused bar; closing clears selection; plain Left/Right collapse selection; b/B, i/I, u/U, s/S; Enter applies; ≡ Select all keeps its selection; Esc closes)"}
+        - {keys: ["ctrl-space"], label: "Frame and Link in the popover: f/F Frame; l/L Link disabled"}
         - {keys: ["enter", "space", "left", "right", "down", "up", "home", "esc", "ctrl-space"], label: "Color picker: Up/Down rows keep column; Left/Right colors; Right from last FG swatch focuses Faint; Space toggles Faint or applies color; Enter toggles/applies and closes; other row keeps applied color; Esc closes; Ctrl+Space closes picker and bar; Tab moves focus"}
         - {cap: "←↑↓→", label: "While drawing: draw connected lines; Enter or Esc finishes"}
     - title: "Modes and boxes"

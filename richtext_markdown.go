@@ -87,7 +87,7 @@ func markdownParseLine(raw string) (spans []RichSpan, ok bool) {
 	for i := 0; i < len(raw); {
 		switch c := raw[i]; c {
 		case '\\':
-			if i+1 < len(raw) && strings.IndexByte(`*~<\`, raw[i+1]) >= 0 {
+			if i+1 < len(raw) && strings.IndexByte("*~<\\`", raw[i+1]) >= 0 {
 				emit(raw[i+1 : i+2])
 				i += 2
 				continue
@@ -255,12 +255,109 @@ func markdownSpace(c byte) bool {
 	return c == ' ' || c == '\t'
 }
 
-var markdownEscaper = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `~`, `\~`, `<`, `\<`)
+var markdownEscaper = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `~`, `\~`, `<`, `\<`, "`", "\\`")
+
+// markdownEdgeSpaces moves whitespace at the edge of a styled span into a plain
+// span when an odd star run must sit beside it. An odd run cannot close after a
+// space or open before one (see markdownParseLine), so only a space before a
+// closing odd run, or after an opening odd run, moves. A space before an opener
+// (`**a *b*`) or after a closer stays where it is. Even runs keep their spaces.
+func markdownEdgeSpaces(spans []RichSpan) []RichSpan {
+	var live []RichSpan
+	for _, span := range spans {
+		if span.Text != "" {
+			live = append(live, span)
+		}
+	}
+	var out []RichSpan
+	var prev []string
+	for i, span := range live {
+		cur := markdownTokens(span.Style)
+		if len(cur) == 0 {
+			out = append(out, span)
+			prev = nil
+			continue
+		}
+		var next []string
+		if i+1 < len(live) {
+			next = markdownTokens(live[i+1].Style)
+		}
+		text := span.Text
+		lead := 0
+		if len(cur) > markdownCommon(prev, cur) && markdownStarsOdd(markdownBoundary(prev, cur), true) {
+			for lead < len(text) && markdownSpace(text[lead]) {
+				lead++
+			}
+		}
+		rest := text[lead:]
+		trail := 0
+		if len(cur) > markdownCommon(cur, next) && markdownStarsOdd(markdownBoundary(cur, next), false) {
+			for trail < len(rest) && markdownSpace(rest[len(rest)-1-trail]) {
+				trail++
+			}
+		}
+		core := rest[:len(rest)-trail]
+		plain := span.Style
+		plain.Bold, plain.Italic, plain.Underline, plain.Strike = false, false, false, false
+		if lead > 0 {
+			out = append(out, RichSpan{Text: text[:lead], Style: plain})
+		}
+		if core != "" {
+			out = append(out, RichSpan{Text: core, Style: span.Style})
+		}
+		if trail > 0 {
+			out = append(out, RichSpan{Text: rest[len(rest)-trail:], Style: plain})
+		}
+		prev = nil
+		if core != "" && trail == 0 {
+			prev = cur
+		}
+	}
+	return out
+}
+
+// markdownCommon returns how many leading tokens from and to share.
+func markdownCommon(from, to []string) int {
+	k := 0
+	for k < len(from) && k < len(to) && from[k] == to[k] {
+		k++
+	}
+	return k
+}
+
+// markdownBoundary is the markers written between a span styled from and a span
+// styled to: closers of from beyond the common prefix, then openers of to.
+func markdownBoundary(from, to []string) string {
+	k := markdownCommon(from, to)
+	var b strings.Builder
+	for j := len(from) - 1; j >= k; j-- {
+		b.WriteString(markdownCloser(from[j]))
+	}
+	for _, token := range to[k:] {
+		b.WriteString(token)
+	}
+	return b.String()
+}
+
+// markdownStarsOdd reports whether the star run at one edge of boundary is odd.
+// atEnd picks the run at the right edge, the one beside the text that follows.
+func markdownStarsOdd(boundary string, atEnd bool) bool {
+	var n int
+	if atEnd {
+		n = len(boundary) - len(strings.TrimRight(boundary, "*"))
+	} else {
+		n = len(boundary) - len(strings.TrimLeft(boundary, "*"))
+	}
+	return n%2 == 1
+}
 
 // markdownWrite serializes spans as canonical Markdown: markers open in the
 // order ~~, **, *, <ins> and close in reverse. With escape set, literal marker
-// characters in the text are escaped.
+// characters in the text are escaped and edge spaces are kept outside odd runs.
 func markdownWrite(spans []RichSpan, escape bool) string {
+	if escape {
+		spans = markdownEdgeSpaces(spans)
+	}
 	var out strings.Builder
 	var open []string
 	for _, span := range spans {
@@ -313,29 +410,32 @@ func markdownCloser(token string) string {
 	return token
 }
 
-// markdownDocumentReadsBack reports whether a Markdown document saves and loads
-// with the same styles. Each styled line must read back on its own, and must not
-// sit in or open a fenced code block, where styles do not load. Plain lines
-// always save verbatim, so they are not checked.
-func markdownDocumentReadsBack(lines []RichLine) bool {
-	var fence byte
-	fenceLen := 0
-	for _, line := range lines {
-		c, n, bare := markdownFenceLine(markdownLineText(line))
-		inFence := fence != 0 || n > 0
-		switch {
-		case fence != 0:
-			if c == fence && n >= fenceLen && bare {
-				fence = 0
-			}
-		case n > 0:
-			fence, fenceLen = c, n
-		}
-		if !markdownStyled(line) {
+// markdownLinesReadBack reports whether the lines from..to (inclusive) save and
+// load with the same styles, as a style action needs. Lines outside the range
+// are not checked, but their fences count, as they do when the file loads. A
+// styled line must read back on its own and must not sit in a fenced code block,
+// where its markers would be code. An unstyled line must not read back styled.
+func markdownLinesReadBack(lines []RichLine, from, to int) bool {
+	var fence markdownFence
+	for i, line := range lines {
+		text := markdownLineText(line, fence.active())
+		inFence := fence.step(text)
+		if i < from || i > to {
 			continue
 		}
-		if inFence || !markdownSubsetStable(line.Spans) {
-			return false
+		switch {
+		case inFence:
+			if markdownStyled(line) {
+				return false
+			}
+		case markdownStyled(line):
+			if !markdownSubsetStable(line.Spans) {
+				return false
+			}
+		default:
+			if markdownStyled(markdownRenderLine(text)) {
+				return false
+			}
 		}
 	}
 	return true

@@ -115,18 +115,14 @@ func colorRichLine(line RichLine, start, end int, target ColorPickerTarget, colo
 func (e *RichTextEdit) toggleAttribute(set func(*Style, bool), enabled func(Style) bool) {
 	if e.HasSelection {
 		from, to := e.selectionBounds()
-		e.mutate(false, false, func() { e.toggleRange(from, to, set, enabled) })
+		e.mutateStyle(from.Line, to.Line, func() { e.toggleRange(from, to, set, enabled) })
 		return
 	}
 	if from, to, ok := e.wordRange(e.Cursor); ok {
-		e.mutate(false, false, func() { e.toggleRange(from, to, set, enabled) })
+		e.mutateStyle(from.Line, to.Line, func() { e.toggleRange(from, to, set, enabled) })
 		return
 	}
-	if e.markdownFile() {
-		// Markdown styles are text in the file, so a style needs text to apply to.
-		e.styleNotice = SpeccedDefaults.RichTextEdit.FileTypes.StyleNeedsSelectionNotice
-		return
-	}
+	// With no selection the key sets the typing style, as in ansi files.
 	set(&e.ActiveStyle, !enabled(e.ActiveStyle))
 	e.activeStyleSet = true
 }

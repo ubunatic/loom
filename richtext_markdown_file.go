@@ -49,28 +49,48 @@ func richDocumentFromMarkdown(input string) (RichDocument, richFileFormat, []mar
 		}
 	}
 	doc := RichDocument{Lines: make([]RichLine, len(source))}
-	var fence byte
-	fenceLen := 0
+	var fence markdownFence
 	for i := range source {
 		raw := source[i].raw
-		c, n, bare := markdownFenceLine(raw)
 		var line RichLine
-		switch {
-		case fence != 0:
-			if c == fence && n >= fenceLen && bare {
-				fence = 0
-			}
+		if fence.step(raw) {
 			line = markdownPlainLine(raw)
-		case n > 0:
-			fence, fenceLen = c, n
-			line = markdownPlainLine(raw)
-		default:
+		} else {
 			line = markdownRenderLine(raw)
 		}
 		doc.Lines[i] = line
 		source[i].key = markdownLineKey(line.Spans)
 	}
 	return doc, format, source
+}
+
+// markdownFence tracks the fenced code block a line is in, as the loader sees
+// it. A fence opens with three or more backticks or tildes and closes with a
+// run of the same character at least as long, alone on its line.
+type markdownFence struct {
+	c byte
+	n int
+}
+
+// active reports whether the next line is inside a fenced code block.
+func (f markdownFence) active() bool {
+	return f.c != 0
+}
+
+// step consumes one line of text and reports whether it is inside a fenced code
+// block, including the opening and closing lines. It then updates the state.
+func (f *markdownFence) step(text string) (inFence bool) {
+	c, n, bare := markdownFenceLine(text)
+	inFence = f.c != 0 || n > 0
+	switch {
+	case f.c != 0:
+		if c == f.c && n >= f.n && bare {
+			f.c, f.n = 0, 0
+		}
+	case n > 0:
+		f.c, f.n = c, n
+	}
+	return inFence
 }
 
 // markdownFenceLine reports the fence marker of raw: its character, its run
@@ -129,11 +149,13 @@ func markdownFileBytes(doc *RichDocument, format richFileFormat, source []markdo
 	var out strings.Builder
 	next := make([]markdownSourceLine, len(doc.Lines))
 	last := len(doc.Lines) - 1
+	var fence markdownFence
 	for i, line := range doc.Lines {
-		text, eol := markdownLineText(line), ""
+		text, eol := markdownLineText(line, fence.active()), ""
 		if j := match[i]; j >= 0 {
 			text, eol = source[j].raw, source[j].eol
 		}
+		fence.step(text)
 		if eol == "" {
 			eol = defaultEOL
 		}
@@ -147,13 +169,13 @@ func markdownFileBytes(doc *RichDocument, format richFileFormat, source []markdo
 	return out.String(), next
 }
 
-// markdownLineText is the text of a line that has no source: canonical markers
-// with escaped literal markers when the line has styles, the visible text when not.
-func markdownLineText(line RichLine) string {
-	for _, span := range line.Spans {
-		if len(markdownTokens(span.Style)) > 0 {
-			return markdownWrite(line.Spans, true)
-		}
+// markdownLineText is the text of a line that has no source. A styled line is
+// written with canonical markers and escaped literal markers, unless it sits in a
+// fenced code block, where markers would be code: there it is written as its
+// visible text. An unstyled line is written verbatim.
+func markdownLineText(line RichLine, inFence bool) string {
+	if markdownStyled(line) && !inFence {
+		return markdownWrite(line.Spans, true)
 	}
 	var text strings.Builder
 	for _, span := range line.Spans {

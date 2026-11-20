@@ -128,6 +128,14 @@ func (b *richTextEditFileBar) Draw(c *Canvas, bounds Rect) {
 			}
 			c.Write(statusStart+StringWidth(text[:separator+len(SpeccedDefaults.RichTextEdit.StatusSeparator)]), row, state, stateStyle)
 		}
+		// A notice follows the state, so the state keeps its colour (issue 488 M2).
+		if notice := b.edit.styleNotice; notice != "" {
+			x := statusStart + StringWidth(text)
+			if room := statusStart + statusWidth - x; room > 0 {
+				shown := TruncateText(SpeccedDefaults.RichTextEdit.StatusSeparator+notice, room, SpeccedDefaults.RichTextEdit.StatusTruncation)
+				c.Write(x, row, shown, style)
+			}
+		}
 	}
 	if hintWidth > 0 {
 		c.Write(hintX, row, hints, Style{Dim: true})
@@ -141,12 +149,7 @@ func (b *richTextEditFileBar) status() string {
 	if e.FilePath != "" {
 		name = filepath.Base(e.FilePath)
 	}
-	status := name + SpeccedDefaults.RichTextEdit.StatusSeparator + e.DocState().Label()
-	if e.styleNotice != "" {
-		// A refused style replaces nothing: the notice follows the document state.
-		status += SpeccedDefaults.RichTextEdit.StatusSeparator + e.styleNotice
-	}
-	return status
+	return name + SpeccedDefaults.RichTextEdit.StatusSeparator + e.DocState().Label()
 }
 
 func truncateRichTextFileBarStatus(status string, width int) string {

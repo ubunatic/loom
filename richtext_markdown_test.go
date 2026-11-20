@@ -57,6 +57,7 @@ func TestMarkdownRenderLineSubset(t *testing.T) {
 		{"** world**", "{B| world}"},
 		{"**a *b* c**", "{B|a }{BI|b}{B| c}"},
 		{"", ""},
+		{"\\`x", "{|`x}"},
 	}
 	for _, tc := range cases {
 		line := markdownRenderLine(tc.raw)
@@ -87,6 +88,9 @@ func TestMarkdownWriteCanonical(t *testing.T) {
 		{"escapes literal markers in styled text", []RichSpan{
 			{Text: "a*b~c<d\\e", Style: Style{Bold: true}},
 		}, `**a\*b\~c\<d\\e**`},
+		{"escapes a backtick so the line cannot open a code span or fence", []RichSpan{
+			{Text: "`x", Style: Style{Bold: true}},
+		}, "**\\`x**"},
 	}
 	for _, tc := range cases {
 		if got := markdownWrite(tc.spans, true); got != tc.want {
@@ -124,5 +128,32 @@ func TestMarkdownSubsetStable(t *testing.T) {
 	}
 	if markdownSubsetStable([]RichSpan{{Text: "a"}, {Text: " b", Style: Style{Italic: true}}}) {
 		t.Error("italic run starting with a space cannot be written as a single marker pair")
+	}
+}
+
+// TestMarkdownWriteEdgeSpaces covers spaces typed at the edge of an italic run.
+// A single * cannot sit beside a space, so the space moves outside the marker.
+func TestMarkdownWriteEdgeSpaces(t *testing.T) {
+	cases := []struct {
+		name  string
+		spans []RichSpan
+		want  string
+		show  string
+	}{
+		{"space at end of italic", []RichSpan{{Text: "a ", Style: Style{Italic: true}}}, "*a* ", "{I|a}{| }"},
+		{"italic then plain", []RichSpan{{Text: "a ", Style: Style{Italic: true}}, {Text: "b"}}, "*a* b", "{I|a}{| b}"},
+		{"space before italic", []RichSpan{{Text: "x"}, {Text: " a", Style: Style{Italic: true}}}, "x *a*", "{|x }{I|a}"},
+		{"bold keeps its space", []RichSpan{{Text: "a ", Style: Style{Bold: true}}}, "**a **", "{B|a }"},
+		{"bold then italic", []RichSpan{{Text: "a ", Style: Style{Bold: true}}, {Text: "b", Style: Style{Italic: true}}}, "**a** *b*", "{B|a}{| }{I|b}"},
+		{"bold italic then italic", []RichSpan{{Text: "a ", Style: Style{Bold: true, Italic: true}}, {Text: "b", Style: Style{Italic: true}}}, "***a ****b*", "{BI|a }{I|b}"},
+	}
+	for _, tc := range cases {
+		written := markdownWrite(tc.spans, true)
+		if written != tc.want {
+			t.Errorf("%s: markdownWrite = %q, want %q", tc.name, written, tc.want)
+		}
+		if got := mdShow(markdownRenderLine(written).Spans); got != tc.show {
+			t.Errorf("%s: %q reads back as %s, want %s", tc.name, written, got, tc.show)
+		}
 	}
 }
