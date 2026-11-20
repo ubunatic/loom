@@ -194,6 +194,9 @@ type EditorDefaults struct {
 	Theme                        string            `yaml:"theme"`
 	MouseGrab                    bool              `yaml:"mousegrab"`
 	AltScreen                    bool              `yaml:"altscreen"`
+	Clipboard                    string            `yaml:"clipboard"`
+	ClipboardTimeout             time.Duration     `yaml:"clipboard_timeout"`
+	ClipboardMaxBytes            int               `yaml:"clipboard_max_bytes"`
 	HotkeySaveKey                string            `yaml:"hotkey_save_key"`
 	HotkeyFilesKey               string            `yaml:"hotkey_files_key"`
 	HotkeyFilesSecondaryBinding  string            `yaml:"hotkey_files_secondary_binding"`
@@ -1116,11 +1119,31 @@ func (d SpinnerDefaults) Validate() error {
 	return nil
 }
 
+// Validate checks the clipboard settings. The mode names mirror the
+// ClipboardMode names of the loom package.
+func (d EditorDefaults) Validate() error {
+	switch d.Clipboard {
+	case "terminal", "system", "both":
+	default:
+		return fmt.Errorf("editor.clipboard %q must be terminal, system or both", d.Clipboard)
+	}
+	if d.ClipboardTimeout <= 0 {
+		return fmt.Errorf("editor.clipboard_timeout must be positive")
+	}
+	if d.ClipboardMaxBytes <= 0 {
+		return fmt.Errorf("editor.clipboard_max_bytes must be positive")
+	}
+	return nil
+}
+
 // SpeccedDefaults holds the loaded immutable defaults from spec/defaults.yaml.
 var SpeccedDefaults = func() LibDefaults {
 	var defs LibDefaults
 	if err := yaml.Unmarshal(defaultsYAML, &defs); err != nil {
 		panic(fmt.Sprintf("loom: parse spec/defaults.yaml: %v", err))
+	}
+	if err := defs.Editor.Validate(); err != nil {
+		panic(fmt.Sprintf("loom: spec/defaults.yaml: %v", err))
 	}
 	if err := defs.Pane.Validate(); err != nil {
 		panic(fmt.Sprintf("loom: spec/defaults.yaml: %v", err))

@@ -33,6 +33,38 @@ func TestEditorEmbeddedDefaults(t *testing.T) {
 	}
 }
 
+func TestEditorSpecClipboardLimits(t *testing.T) {
+	defs := SpeccedDefaults.Editor
+	if defs.Clipboard != "both" {
+		t.Fatalf("clipboard = %q, want both", defs.Clipboard)
+	}
+	if defs.ClipboardTimeout != 500*time.Millisecond {
+		t.Fatalf("clipboard_timeout = %v, want 500ms", defs.ClipboardTimeout)
+	}
+	if defs.ClipboardMaxBytes != 1048576 {
+		t.Fatalf("clipboard_max_bytes = %d, want 1048576", defs.ClipboardMaxBytes)
+	}
+	if err := defs.Validate(); err != nil {
+		t.Fatalf("spec editor defaults: %v", err)
+	}
+
+	badMode := defs
+	badMode.Clipboard = "sometimes"
+	if badMode.Validate() == nil {
+		t.Fatal("unknown clipboard mode passed validation")
+	}
+	badTimeout := defs
+	badTimeout.ClipboardTimeout = 0
+	if badTimeout.Validate() == nil {
+		t.Fatal("zero clipboard timeout passed validation")
+	}
+	badMax := defs
+	badMax.ClipboardMaxBytes = 0
+	if badMax.Validate() == nil {
+		t.Fatal("zero clipboard size limit passed validation")
+	}
+}
+
 func TestEditorSpecDrivesHistoryAndBinding(t *testing.T) {
 	before := SpeccedDefaults.RichTextEdit
 	t.Cleanup(func() { SpeccedDefaults.RichTextEdit = before })

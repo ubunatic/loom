@@ -53,6 +53,65 @@ func TestLoadEditorConfigValidFile(t *testing.T) {
 	}
 }
 
+func TestLoadEditorConfigClipboardDefault(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg, err := loom.LoadEditorConfig("")
+	if err != nil {
+		t.Fatalf("LoadEditorConfig(\"\"): %v", err)
+	}
+	want, err := loom.ParseClipboardMode(loom.SpeccedDefaults.Editor.Clipboard)
+	if err != nil {
+		t.Fatalf("spec clipboard: %v", err)
+	}
+	if cfg.Clipboard != want {
+		t.Fatalf("Clipboard = %v, want spec default %v", cfg.Clipboard, want)
+	}
+}
+
+func TestLoadEditorConfigClipboardModes(t *testing.T) {
+	dir := t.TempDir()
+	cases := []struct {
+		name    string
+		content string
+		want    loom.ClipboardMode
+	}{
+		{"terminal", "clipboard: terminal\n", loom.ClipboardTerminal},
+		{"system", "clipboard: system\n", loom.ClipboardSystem},
+		{"both", "clipboard: both\n", loom.ClipboardBoth},
+	}
+	for _, tc := range cases {
+		path := filepath.Join(dir, tc.name+".yaml")
+		if err := os.WriteFile(path, []byte(tc.content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := loom.LoadEditorConfig(path)
+		if err != nil {
+			t.Fatalf("%s: LoadEditorConfig: %v", tc.name, err)
+		}
+		if cfg.Clipboard != tc.want {
+			t.Fatalf("%s: Clipboard = %v, want %v", tc.name, cfg.Clipboard, tc.want)
+		}
+	}
+}
+
+func TestLoadEditorConfigRejectsBadClipboard(t *testing.T) {
+	dir := t.TempDir()
+
+	// Unknown mode name
+	badMode := filepath.Join(dir, "bad_mode.yaml")
+	_ = os.WriteFile(badMode, []byte("clipboard: sometimes\n"), 0600)
+	if _, err := loom.LoadEditorConfig(badMode); err == nil || !strings.Contains(err.Error(), "schema validation failed") {
+		t.Fatalf("clipboard: sometimes error = %v, want schema validation failed", err)
+	}
+
+	// The helper limits are spec-only and not user-configurable
+	limits := filepath.Join(dir, "limits.yaml")
+	_ = os.WriteFile(limits, []byte("clipboard_timeout: 2s\n"), 0600)
+	if _, err := loom.LoadEditorConfig(limits); err == nil || !strings.Contains(err.Error(), "schema validation failed") {
+		t.Fatalf("clipboard_timeout error = %v, want schema validation failed", err)
+	}
+}
+
 func TestLoadEditorConfigInvalidFile(t *testing.T) {
 	dir := t.TempDir()
 

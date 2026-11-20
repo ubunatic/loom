@@ -47,6 +47,19 @@ func configureEditPane(pane *loom.Pane, cfg loom.EditorConfig) {
 	}
 }
 
+// configureClipboard gives the editor its clipboard mode and the system helper
+// found on this host. Without a helper, system and both fall back to terminal
+// so that copy still reaches the terminal as OSC 52.
+func configureClipboard(edit *loom.RichTextEdit, cfg loom.EditorConfig) {
+	defs := loom.SpeccedDefaults.Editor
+	backend := loom.DetectSystemClipboard(defs.ClipboardTimeout, defs.ClipboardMaxBytes)
+	mode := cfg.Clipboard
+	if backend == nil {
+		mode = loom.ClipboardTerminal
+	}
+	edit.SetClipboard(mode, backend)
+}
+
 type editView struct {
 	edit          *loom.RichTextEdit
 	filePath      string
@@ -143,6 +156,7 @@ func newEditViewWith(edit *loom.RichTextEdit, path string, cfg loom.EditorConfig
 // bindEdit subscribes the host status line to the editor's document state,
 // which is the single source of the Saved/Modified indicator.
 func (v *editView) bindEdit() {
+	configureClipboard(v.edit, v.config)
 	// The popover captures clicks above the search panel, so it is painted last.
 	v.edit.DeferPopover = true
 	v.edit.AddHelpSection(helpSection())

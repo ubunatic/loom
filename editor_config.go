@@ -27,9 +27,24 @@ var (
 
 // EditorConfig holds preferences loaded from editor.yaml or spec defaults.
 type EditorConfig struct {
-	Theme     string `yaml:"theme" json:"theme"`
-	MouseGrab bool   `yaml:"mousegrab" json:"mousegrab"`
-	AltScreen bool   `yaml:"altscreen" json:"altscreen"`
+	Theme     string        `yaml:"theme" json:"theme"`
+	MouseGrab bool          `yaml:"mousegrab" json:"mousegrab"`
+	AltScreen bool          `yaml:"altscreen" json:"altscreen"`
+	Clipboard ClipboardMode `yaml:"clipboard" json:"clipboard"`
+}
+
+// UnmarshalYAML reads a clipboard mode name: terminal, system or both.
+func (m *ClipboardMode) UnmarshalYAML(value *yaml.Node) error {
+	var name string
+	if err := value.Decode(&name); err != nil {
+		return err
+	}
+	mode, err := ParseClipboardMode(name)
+	if err != nil {
+		return err
+	}
+	*m = mode
+	return nil
 }
 
 // DefaultEditorConfigPath returns the XDG config path for editor.yaml (~/.config/loom/editor.yaml).
@@ -47,10 +62,15 @@ func DefaultEditorConfigPath() string {
 // LoadEditorConfig loads, parses, and validates editor preferences.
 // If path is empty, DefaultEditorConfigPath() is checked. Missing default path returns spec defaults.
 func LoadEditorConfig(path string) (EditorConfig, error) {
+	mode, err := ParseClipboardMode(SpeccedDefaults.Editor.Clipboard)
+	if err != nil {
+		return EditorConfig{}, fmt.Errorf("spec editor.clipboard: %w", err)
+	}
 	defaults := EditorConfig{
 		Theme:     SpeccedDefaults.Editor.Theme,
 		MouseGrab: SpeccedDefaults.Editor.MouseGrab,
 		AltScreen: SpeccedDefaults.Editor.AltScreen,
+		Clipboard: mode,
 	}
 
 	explicitPath := path != ""
