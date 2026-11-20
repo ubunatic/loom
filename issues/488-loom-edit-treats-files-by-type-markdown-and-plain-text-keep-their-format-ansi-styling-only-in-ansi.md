@@ -1,6 +1,6 @@
 # 488 — loom edit treats files by type: Markdown and plain text keep their format, ANSI styling only in .ansi
 
-**Status**: Open
+**Status**: Closed — M1-M3 delivered and merged in PR 98 (5274d31d): file types from spec (plain/markdown never get SGR, literal escape bytes, line endings kept), minimal ToANSI SGR, Markdown subset with unedited lines byte-identical (LCS), tab stops, untitled.ansi placeholder and Save As prompt with overwrite confirmation; host make test green apart from sandbox-only baseline failures; owner manual checks M1, M2, M3 all pass (2026-11-20)
 **Priority**: P2 (Medium)
 **Severity**: Major
 **Category**: Feature
