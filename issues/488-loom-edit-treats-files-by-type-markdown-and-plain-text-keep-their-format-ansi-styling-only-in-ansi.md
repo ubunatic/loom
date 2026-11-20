@@ -345,3 +345,11 @@ FilePicker contract (`TestFilePickerSaveModeMouseSelectsFilenameAndDirectoryFocu
     tests unchanged and green; new tests for placeholder shown, typing replaces nothing,
     Enter on empty saves `untitled.ansi`, typed `.ansi` gives `.ansi` only.
 The host regenerates the API snapshot afterwards.
+
+## M3 review round 3 (host, 2026-11-20)
+Snapshot regenerated (ab554e51: `FilePickerOptions.NamePlaceholder`, FileName and SaveAs docs).
+Only failure: the new `TestRichTextEditPathlessSaveEnterOnEmptyNameWritesPlaceholder`
+(`richtextedit_file_test.go:616`): behaviour is right (file written, picker closed), but
+`FilePath` is the absolute path in the test's cwd, not the bare `untitled.ansi`. Compare
+against `filepath.Join(<cwd>, "untitled.ansi")` (resolve the temp dir with
+`filepath.EvalSymlinks` if needed); keep the "picker closed" and "file exists" checks.
