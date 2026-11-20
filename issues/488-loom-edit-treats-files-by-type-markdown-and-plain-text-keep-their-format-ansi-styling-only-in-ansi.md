@@ -248,3 +248,36 @@ Note: fix-up commits were re-authored before publishing (worker had set a privat
 Accepted: M1 tests `TestEditMarkdownPopoverShowsOnlyMenu` and
 `TestEditMarkdownStyleKeysDoNothing` are rewritten for M2 behaviour (ctrl-d and colours still
 do nothing on `.md`; `plain` keeps the M1 assertions in a separate test).
+
+## M2 review (host, 2026-11-20)
+Delivered: `055833c9` parser/serializer, `0b6df825` tab stops, `863a2a4b` byte-for-byte
+Markdown load/save (LCS), `05275652` style keys and menu, `ddd42a4e` docs; host regenerated
+the API snapshot (`StyleNotice()`, `TabStop`, `MarkdownHelpHidden`, two notices; matches the
+dev's list). Host `make test`: only sandbox failures, all in packages M2 does not touch
+(`internal/session`, `examples/media` vary with TMPDIR length; with the short TMPDIR they
+match the M1 baseline); root and `internal/editor` green.
+
+Accepted: spec key `markdown_help_hidden`; fence-opener refusal for style actions; unstyled
+`*a*` typed by the user reloads as italic (typing Markdown is Markdown); `<u>`/`<ins>`
+survivor spelling; search on rendered text; tab stops for all text types.
+
+### M2 fix-up Pre-Work (before M3)
+1. **Never refuse typing** (deviation 2 overreaches Decision 19). `mutate`
+   (`richtextedit_history.go:50`) refuses every edit whose document does not read back. Typing,
+   Enter, Backspace/Delete, paste and undo/redo must always apply. Make the serializer handle
+   them: whitespace at the edge of a styled run moves outside the markers (`*a *` → `*a* `),
+   literal markers in edited styled lines are escaped (Decision 18), Enter inside a styled word
+   styles both halves. Refusal stays only for explicit style actions (keys, menu). Tests: type
+   a space at the end of an italic word, then a letter; Enter in the middle of a bold word;
+   Backspace next to a closing marker; paste `**` inside a styled line; each saves and reloads
+   to the same rendering.
+2. **Check only changed lines**: the read-back check runs over the whole document on every
+   edit. Limit it to the lines the edit touched (and their fence context).
+3. **No-selection style keys**: ansi files toggle the typing style when nothing is selected;
+   Markdown shows a "needs selection" notice instead. Give Markdown the same behaviour as ansi
+   (typed text gets the active style and saves with canonical markers), unless that cannot
+   read back, then keep the notice. Remove `StyleNeedsSelectionNotice` if it becomes unused.
+4. Help on Markdown still lists Frame and Link in the Formatting row (deviation 4): hide them.
+5. File bar notice drops the state colour (deviation 5): keep the state colour while a notice
+   shows.
+Test runs as before; the host runs the full suite after your commits.
