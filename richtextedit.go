@@ -106,6 +106,10 @@ type RichTextEdit struct {
 	voidLine                int
 	voidColumn              int
 	clipboard               []RichLine
+	clipboardText           string
+	clipboardWrite          func(string)
+	clipboardMode           ClipboardMode
+	clipboardBackend        ClipboardBackend
 	undoStack               []richSnapshot
 	redoStack               []richSnapshot
 	typingRun               bool

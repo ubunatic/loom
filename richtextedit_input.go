@@ -182,7 +182,7 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 			}
 		})
 	case key.Is(SpeccedDefaults.RichTextEdit.Bindings["paste"]...):
-		e.mutate(false, false, func() { e.insertRich(e.clipboard) })
+		e.mutate(false, false, func() { e.pasteClipboard() })
 	case key.Is(SpeccedDefaults.RichTextEdit.Bindings["undo"]...):
 		e.undo()
 	case key.Is(SpeccedDefaults.RichTextEdit.Bindings["redo"]...):

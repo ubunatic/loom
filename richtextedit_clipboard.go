@@ -3,9 +3,24 @@
 
 package loom
 
+import "strings"
+
+// SetClipboardWriter sets the callback that receives copied and cut text as an
+// OSC 52 request. Pane binds it when the widget is in its tree; it is used in
+// the terminal and both modes.
+func (e *RichTextEdit) SetClipboardWriter(write func(string)) { e.clipboardWrite = write }
+
+// SetClipboard selects how copy and paste reach the system clipboard. The
+// backend serves the system and both modes; a nil backend keeps paste on the
+// internal clip. The zero mode is ClipboardTerminal.
+func (e *RichTextEdit) SetClipboard(mode ClipboardMode, backend ClipboardBackend) {
+	e.clipboardMode = mode
+	e.clipboardBackend = backend
+}
+
 // copySelectionOrWord stores the selection, or the word at the cursor, in the
-// internal clipboard. It reports whether anything was copied; a word copy
-// selects the word so that cut can delete it.
+// internal clipboard and publishes its text. It reports whether anything was
+// copied; a word copy selects the word so that cut can delete it.
 func (e *RichTextEdit) copySelectionOrWord() bool {
 	if !e.HasSelection && !e.selectWord() {
 		return false
@@ -26,7 +41,62 @@ func (e *RichTextEdit) copySelectionOrWord() bool {
 		part, _ := splitRichLine(RichLine{Spans: rest}, end-start)
 		e.clipboard = append(e.clipboard, RichLine{Spans: part})
 	}
+	e.publishClipboard()
 	return true
+}
+
+// publishClipboard sends the plain text of the internal clip to the terminal
+// (OSC 52) and to the system clipboard, as the mode selects.
+func (e *RichTextEdit) publishClipboard() {
+	e.clipboardText = richLinesPlainText(e.clipboard)
+	if e.clipboardMode != ClipboardSystem && e.clipboardWrite != nil {
+		e.clipboardWrite(e.clipboardText)
+	}
+	if e.clipboardMode != ClipboardTerminal && e.clipboardBackend != nil {
+		_ = e.clipboardBackend.Copy(e.clipboardText)
+	}
+}
+
+// pasteClipboard inserts the system clipboard when its text differs from the
+// last copy, and the internal rich clip otherwise. Terminal mode, a missing
+// backend, a read error or an empty clipboard all paste the internal clip.
+func (e *RichTextEdit) pasteClipboard() {
+	clip := e.clipboard
+	if e.clipboardMode != ClipboardTerminal && e.clipboardBackend != nil {
+		if text, err := e.clipboardBackend.Paste(); err == nil {
+			text = sanitizeClipboardText(text)
+			if text != "" && text != e.clipboardText {
+				clip = plainRichLines(text)
+			}
+		}
+	}
+	e.insertRich(clip)
+}
+
+// richLinesPlainText joins the text of lines with newlines and drops styles.
+func richLinesPlainText(lines []RichLine) string {
+	var b strings.Builder
+	for i, line := range lines {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		for _, span := range line.Spans {
+			b.WriteString(span.Text)
+		}
+	}
+	return b.String()
+}
+
+// plainRichLines turns plain text into unstyled lines.
+func plainRichLines(text string) []RichLine {
+	parts := strings.Split(text, "\n")
+	lines := make([]RichLine, len(parts))
+	for i, part := range parts {
+		if part != "" {
+			lines[i] = RichLine{Spans: []RichSpan{{Text: part}}}
+		}
+	}
+	return lines
 }
 
 // insertRich inserts styled lines at the cursor, replacing any selection.
