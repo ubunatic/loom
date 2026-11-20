@@ -330,3 +330,18 @@ ok; root FAIL in two existing tests (do not change their assertions):
    existing known extension instead of appending.
 3. Nit: the `SaveAs` doc comment names the unexported `convertNeeded`; describe the rule
    instead of naming an unexported identifier in public docs.
+
+## M3 review round 2 (host, 2026-11-20)
+`ae4f1c98` makes the FilePicker select its seeded name on focus. That breaks the existing
+FilePicker contract (`TestFilePickerSaveModeMouseSelectsFilenameAndDirectoryFocus`,
+`filepicker_test.go:226`: click places the caret, typing appends) and the selection is invisible
+(TextInput draws no selection; that belongs to open ticket 470). Decision 26:
+26. **The untitled name is a placeholder, not a seed.** Revert the select-on-focus change in
+    `FilePicker`. The pathless Save As starts with an empty name field showing the spec
+    `untitled_file_name` as a dim placeholder; typing starts a fresh name; Enter (or the save
+    button) with an empty field uses the placeholder name. A caller-provided `FileName` seed
+    keeps today's behaviour. If FilePicker needs a new option for this, add it (public API
+    addition, list the snapshot change). Tests: existing FilePicker and RichTextEdit file-bar
+    tests unchanged and green; new tests for placeholder shown, typing replaces nothing,
+    Enter on empty saves `untitled.ansi`, typed `.ansi` gives `.ansi` only.
+The host regenerates the API snapshot afterwards.
