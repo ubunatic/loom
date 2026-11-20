@@ -25,6 +25,9 @@ func (e *RichTextEdit) consumeMouse(mouse MouseEvent) EventResult {
 		}
 		return result
 	}
+	if e.convert != nil {
+		return e.convertMouse(mouse)
+	}
 	if e.savePopup != nil {
 		result := e.savePopup.ConsumeMouse(mouse)
 		if !e.savePopup.Open {
@@ -241,7 +244,7 @@ func (e *RichTextEdit) ModalMouseBackdrop(mouse MouseEvent) bool {
 	if e == nil || mouse.Action != MousePress || mouse.Button != MouseLeft {
 		return false
 	}
-	if (e.helpPopup != nil && e.helpPopup.Open) || (e.savePopup != nil && e.savePopup.Open) ||
+	if (e.helpPopup != nil && e.helpPopup.Open) || (e.savePopup != nil && e.savePopup.Open) || e.convertOpen() ||
 		(e.ShowFileBar && e.fileBar != nil && e.fileBar.menu.Open) {
 		return false
 	}

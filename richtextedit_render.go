@@ -85,6 +85,9 @@ func (e *RichTextEdit) Draw(c *Canvas, r Rect) {
 		e.savePopup.Height = min(SpeccedDefaults.RichTextEdit.SavePopupMaxHeight, max(3, r.H-2))
 		e.savePopup.Draw(c, r)
 	}
+	if e.convert != nil {
+		e.convert.dialog.Draw(c, r)
+	}
 	if e.helpPopup != nil {
 		e.helpPopup.Width = min(SpeccedDefaults.RichTextEdit.HelpMaxWidth, max(4, r.W-2))
 		e.helpPopup.Height = min(SpeccedDefaults.RichTextEdit.HelpMaxHeight, max(3, r.H))
@@ -99,7 +102,7 @@ func (e *RichTextEdit) Draw(c *Canvas, r Rect) {
 // already painted the popover, while a help or save popup is open (those are
 // drawn above the popover), or when no popover is open.
 func (e *RichTextEdit) DrawPopover(c *Canvas, r Rect) {
-	if e == nil || c == nil || !e.DeferPopover || e.helpPopup != nil || e.savePopup != nil {
+	if e == nil || c == nil || !e.DeferPopover || e.helpPopup != nil || e.savePopup != nil || e.convert != nil {
 		return
 	}
 	if e.ShowFileBar && r.H > 0 {

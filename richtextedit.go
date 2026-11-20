@@ -78,6 +78,7 @@ type RichTextEdit struct {
 	lastRect                Rect
 	savePicker              *FilePicker
 	savePopup               *Popup
+	convert                 *richConvert
 	helpPopup               *Popup
 	helpSections            []HelpSection
 	fileBar                 *richTextEditFileBar
@@ -156,7 +157,7 @@ func (e *RichTextEdit) Focused() bool { return e.focused }
 // input. ModalMouseTarget exposes that state to hosts and containers. A toolbar
 // appearing during document drag selection acquires capture after the release.
 func (e *RichTextEdit) ModalOpen() bool {
-	return (e.helpPopup != nil && e.helpPopup.Open) || (e.savePopup != nil && e.savePopup.Open) ||
+	return (e.helpPopup != nil && e.helpPopup.Open) || (e.savePopup != nil && e.savePopup.Open) || e.convertOpen() ||
 		(e.ShowFileBar && e.fileBar != nil && e.fileBar.menu.Open) || (e.popoverOpen() && !e.dragSelecting)
 }
 

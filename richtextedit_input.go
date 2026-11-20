@@ -24,6 +24,9 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 		}
 		return result
 	}
+	if e.convert != nil {
+		return e.convertKey(key)
+	}
 	if e.savePopup != nil {
 		popup := e.savePopup
 		result := popup.ConsumeKey(key)

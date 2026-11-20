@@ -179,8 +179,9 @@ func (e *RichTextEdit) Save() error {
 // after both serialization and writing succeed. Without SerializeDocument the
 // format follows the path type (spec file_types): .tui writes markup, .ansi and
 // .ans write SGR, and text types write visible text with no styles, so Save As
-// to another type converts the document. Styles stay in memory but are not
-// written to a text file.
+// to another type converts the document. Styles are dropped in a text file:
+// the save picker asks first when a text target would drop them (see
+// convertNeeded), but a direct SaveAs call writes the type's bytes without asking.
 func (e *RichTextEdit) SaveAs(path string) error {
 	defer e.notifyStateChange()
 	if path == "" {
@@ -268,6 +269,12 @@ func (e *RichTextEdit) openSavePickerAt(directory, name string) error {
 		Mode:     FilePickerSave,
 		FileName: name,
 		OnSave: func(path string) error {
+			if e.convertNeeded(path) {
+				e.savePicker = nil
+				e.savePopup = nil
+				e.openConvert(path)
+				return nil
+			}
 			if err := e.SaveAs(path); err != nil {
 				return err
 			}
