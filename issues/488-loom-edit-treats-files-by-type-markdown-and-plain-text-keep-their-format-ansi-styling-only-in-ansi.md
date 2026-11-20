@@ -281,3 +281,15 @@ survivor spelling; search on rendered text; tab stops for all text types.
 5. File bar notice drops the state colour (deviation 5): keep the state colour while a notice
    shows.
 Test runs as before; the host runs the full suite after your commits.
+
+### M2 fix-up round 2 (host run on the uncommitted fix-up, 2026-11-20)
+`go test . ./internal/editor ./specdefaults`: editor and specdefaults ok; root FAIL:
+1. `TestMarkdownRenderLineSubset` (`richtext_markdown_test.go:65`): `**a *b* c**` renders as a
+   plain line; nested italic inside bold must render `{B|a }{BI|b}{B| c}`. Fix the parser.
+2. `TestRichTextEditMarkdownNoticeKeepsStateColour` (`richtext_markdown_edit_test.go:257`):
+   the bar shows `Saved` where the test expects `Modified`. Check whether the test's edit
+   really modifies the document (a refused style action does not), then fix the test setup or
+   the code, without weakening the colour assertion.
+The quota wrapper cannot run in your sandbox (`TAIA_BWRAP_SOCK not set`); the host runs the
+tests. After fixing, run `go vet` and `gofmt -l` only, commit with suffix `(issue 488 M2)`, and
+the host verifies.
