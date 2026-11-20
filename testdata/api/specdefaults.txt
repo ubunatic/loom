@@ -10,6 +10,9 @@ var SpeccedDefaults = func() LibDefaults {
 	if err := yaml.Unmarshal(defaultsYAML, &defs); err != nil {
 		panic(fmt.Sprintf("loom: parse spec/defaults.yaml: %v", err))
 	}
+	if err := defs.Editor.Validate(); err != nil {
+		panic(fmt.Sprintf("loom: spec/defaults.yaml: %v", err))
+	}
 	if err := defs.Pane.Validate(); err != nil {
 		panic(fmt.Sprintf("loom: spec/defaults.yaml: %v", err))
 	}
@@ -215,6 +218,9 @@ type EditorDefaults struct {
 	Theme                        string            `yaml:"theme"`
 	MouseGrab                    bool              `yaml:"mousegrab"`
 	AltScreen                    bool              `yaml:"altscreen"`
+	Clipboard                    string            `yaml:"clipboard"`
+	ClipboardTimeout             time.Duration     `yaml:"clipboard_timeout"`
+	ClipboardMaxBytes            int               `yaml:"clipboard_max_bytes"`
 	HotkeySaveKey                string            `yaml:"hotkey_save_key"`
 	HotkeyFilesKey               string            `yaml:"hotkey_files_key"`
 	HotkeyFilesSecondaryBinding  string            `yaml:"hotkey_files_secondary_binding"`
@@ -237,6 +243,10 @@ type EditorDefaults struct {
 	HotkeyScreenshotLabel        string            `yaml:"hotkey_screenshot_label"`
 }
     EditorDefaults defines specced defaults for the Loom editor.
+
+func (d EditorDefaults) Validate() error
+    Validate checks the clipboard settings. The mode names mirror the
+    ClipboardMode names of the loom package.
 
 type EditorStatusIcons struct {
 	Theme    string `yaml:"theme"`
