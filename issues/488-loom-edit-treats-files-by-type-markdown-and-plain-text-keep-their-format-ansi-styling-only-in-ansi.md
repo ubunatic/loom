@@ -302,3 +302,18 @@ the typing style. Host `make test`: only the 6 baseline sandbox failures; loom i
 Owner check pending with `.harnez/scratch/488-m2/` (originals in `orig/`).
 Known limits (accepted): a space between bold and italic runs may lose the edge style on
 reload; a typed plain fence opener starts a fence on reload; search matches rendered text.
+
+## M3 plan review (host, 2026-11-20): decisions 20-25
+20. Markdown option is **omitted** when the styles do not fit (no `Dialog` API change); the
+    body text says why.
+21. Boxes prompt only when they carry colour; uncoloured box glyphs are text and survive.
+22. "Clear styles and save" clears in memory through one undoable edit, so buffer and file
+    match.
+23. **No silent overwrite of a path the user did not pick.** When a keep option changes the
+    extension and the resulting path already exists, the prompt asks to confirm the overwrite
+    (Cancel default) before writing. The path the user picked in the Save As dialog keeps
+    today's behaviour. In M3, not a follow-up ticket.
+24. Save As dialog focus stays on the directory list (existing test); 268's filename-focus
+    wish is out of scope.
+25. Markdown → ANSI writes text bytes verbatim, including literal ESC bytes from a damaged
+    file (they become real SGR in the `.ansi` file). Pin that with a test; no prompt.
