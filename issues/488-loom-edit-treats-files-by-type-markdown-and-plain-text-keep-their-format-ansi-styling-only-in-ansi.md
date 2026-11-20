@@ -362,3 +362,6 @@ Goal check: no SGR in non-ANSI files (M1), only savable style actions per type (
 Markdown round trip keeps unedited lines byte-identical (M2), no-arg ansi mode and the
 Save As prompt with overwrite confirmation (M3). Close after the owner's manual checks
 (`.harnez/scratch/488-m1/`, `488-m2/`, `488-m3/`).
+
+## Owner check M1 (2026-11-20): pass
+Owner ran `loom edit` on `.harnez/scratch/488-m1/`: data.yaml (plain, no styling, one-line diff), notes.md (escape bytes as `▯`, one-line diff), art.ansi (clean SGR on save): all lgtm.
