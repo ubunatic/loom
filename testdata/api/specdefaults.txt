@@ -264,10 +264,8 @@ type FileTypesDefaults struct {
 	StylingHelpTitle string `yaml:"styling_help_title"`
 	// MarkdownHelpHidden lists label prefixes of help rows that Markdown files hide.
 	MarkdownHelpHidden []string `yaml:"markdown_help_hidden"`
-	// StyleRefusedNotice is the status shown when a Markdown edit would not read back.
+	// StyleRefusedNotice is the status shown when a Markdown style action would not read back.
 	StyleRefusedNotice string `yaml:"style_refused_notice"`
-	// StyleNeedsSelectionNotice is the status shown for a Markdown style key with no selection.
-	StyleNeedsSelectionNotice string `yaml:"style_needs_selection_notice"`
 }
     FileTypesDefaults maps file names to the edit modes of rich_text_edit.
     Extensions start with a dot; plain_names match a whole base name.
