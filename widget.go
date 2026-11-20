@@ -149,59 +149,19 @@ type InvalidationAware interface {
 }
 
 func bindInvalidationTree(root Widget, invalidate func()) {
-	root = UnwrapWidget(root)
-	if root == nil {
-		return
-	}
-	if aware, ok := root.(InvalidationAware); ok {
-		aware.SetInvalidate(invalidate)
-	}
-	switch node := root.(type) {
-	case *Tabs:
-		for _, tab := range node.Tabs {
-			bindInvalidationTree(tab.Widget, invalidate)
+	walkWidgetTree(root, func(w Widget) {
+		if aware, ok := w.(InvalidationAware); ok {
+			aware.SetInvalidate(invalidate)
 		}
-	case *Stack:
-		for _, child := range node.Children {
-			bindInvalidationTree(child, invalidate)
-		}
-	case *Grid:
-		for _, child := range node.Children {
-			bindInvalidationTree(child, invalidate)
-		}
-	case *Frame:
-		for _, box := range node.Boxes {
-			bindInvalidationTree(box.Child, invalidate)
-		}
-	}
+	})
 }
 
 func bindTickerControlTree(root Widget, reset func()) {
-	root = UnwrapWidget(root)
-	if root == nil {
-		return
-	}
-	if aware, ok := root.(TickerControlAware); ok {
-		aware.SetResetTick(reset)
-	}
-	switch node := root.(type) {
-	case *Tabs:
-		for _, tab := range node.Tabs {
-			bindTickerControlTree(tab.Widget, reset)
+	walkWidgetTree(root, func(w Widget) {
+		if aware, ok := w.(TickerControlAware); ok {
+			aware.SetResetTick(reset)
 		}
-	case *Stack:
-		for _, child := range node.Children {
-			bindTickerControlTree(child, reset)
-		}
-	case *Grid:
-		for _, child := range node.Children {
-			bindTickerControlTree(child, reset)
-		}
-	case *Frame:
-		for _, box := range node.Boxes {
-			bindTickerControlTree(box.Child, reset)
-		}
-	}
+	})
 }
 
 func mergePaneRequest(dst *PaneRequest, src PaneRequest) {

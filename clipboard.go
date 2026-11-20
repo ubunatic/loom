@@ -21,29 +21,15 @@ type clipboardAware interface{ SetClipboardWriter(func(string)) }
 // exported method set is fixed by their API (TextEntry).
 type clipboardSink interface{ setClipboardWriter(func(string)) }
 
+// bindClipboardTree gives every clipboard-aware widget under root the write
+// callback, reaching widgets through WidgetChildren.
 func bindClipboardTree(root Widget, write func(string)) {
-	if aware, ok := root.(clipboardAware); ok {
-		aware.SetClipboardWriter(write)
-	}
-	if sink, ok := root.(clipboardSink); ok {
-		sink.setClipboardWriter(write)
-	}
-	switch node := root.(type) {
-	case *Tabs:
-		for _, tab := range node.Tabs {
-			bindClipboardTree(tab.Widget, write)
+	walkWidgetTree(root, func(w Widget) {
+		if aware, ok := w.(clipboardAware); ok {
+			aware.SetClipboardWriter(write)
 		}
-	case *Stack:
-		for _, child := range node.Children {
-			bindClipboardTree(child, write)
+		if sink, ok := w.(clipboardSink); ok {
+			sink.setClipboardWriter(write)
 		}
-	case *Grid:
-		for _, child := range node.Children {
-			bindClipboardTree(child, write)
-		}
-	case *Frame:
-		for _, box := range node.Boxes {
-			bindClipboardTree(box.Child, write)
-		}
-	}
+	})
 }

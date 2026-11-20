@@ -867,6 +867,12 @@ func richLinePlainText(line loom.RichLine) string {
 	return sb.String()
 }
 
+// ChildWidgets lists the RichTextEdit so that host hooks (clipboard writer,
+// invalidation, ticker reset) reach it through the library's tree walks.
+func (v *editView) ChildWidgets() []loom.Widget {
+	return []loom.Widget{v.edit}
+}
+
 // ModalMouseTarget exposes overlays in visual order to the library dispatcher.
 func (v *editView) ModalMouseTarget() (loom.Widget, loom.Rect) {
 	if v.unsavedDialog != nil && v.unsavedDialog.Open {
