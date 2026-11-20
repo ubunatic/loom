@@ -448,6 +448,30 @@ The save picker opens as a bounded, bordered popup with directory search active;
 clicking outside closes it. `Save` and `SaveAs` pick the format from the path (see File types below) unless
 `SerializeDocument` supplies an application format.
 Save errors remain available in `LastSaveError` and appear in the file bar.
+
+Save As question (issue 488 M3): when the name picked in the save picker would
+drop styles, the picker does not write. It opens a question instead. A plain-text
+name drops every style, link and code mark; a Markdown name drops any style the
+subset cannot keep (colour, dim, inverse, links and code). The question has these
+buttons, in order, and Cancel is the default:
+- Cancel returns to the save picker with the typed name.
+- Keep Markdown appears only when the styles fit the Markdown subset. Otherwise
+  the question's body says that Markdown keeps only bold, italic, underline and
+  strike, and the button is omitted rather than disabled.
+- Keep ANSI and Keep TUI save the document as that type, with the extension
+  changed to the type's first spec extension.
+- Clear styles and save removes the styles, links and code marks in memory as one
+  undoable edit, then saves as the picked name.
+
+Keep Markdown, Keep ANSI and Keep TUI use the type's first spec extension. When
+that changes the picked name and the new name already exists, a second question
+asks Overwrite file, with Cancel as the default. A name the user picked as typed
+keeps its silent overwrite. Left and right move
+between the buttons, Enter or a click chooses one, and Esc or a press outside the
+question is Cancel. Tab is not consumed, following the Tab policy, so the question
+does not move focus itself. A question is modal in the same way as the save picker
+(see section 17). Direct `SaveAs` calls and Save on a file that already has a path
+never ask; they write the type's bytes as before.
 The File menu contains document actions only; Ctrl+Space continues to open the
 selection formatting popover. While the embedded ColorPicker is open, Up and
 Down move between foreground and background rows at the same column; Tab follows the host's normal
