@@ -353,3 +353,12 @@ Only failure: the new `TestRichTextEditPathlessSaveEnterOnEmptyNameWritesPlaceho
 `FilePath` is the absolute path in the test's cwd, not the bare `untitled.ansi`. Compare
 against `filepath.Join(<cwd>, "untitled.ansi")` (resolve the temp dir with
 `filepath.EvalSymlinks` if needed); keep the "picker closed" and "file exists" checks.
+
+## M3 delivered (no-arg and convert prompt), 2026-11-20
+Commits `61566cc0`, `a16e2d9d`, `08cfe6e5`, fix-ups `ae4f1c98` (select-on-focus, reverted by)
+`849f9b6c` (placeholder, Decision 26), `246f6d2a`; API snapshots `91a0ba26`, `ab554e51`
+(host). Host `make test`: only the 6 baseline sandbox failures; loom installed.
+Goal check: no SGR in non-ANSI files (M1), only savable style actions per type (M1/M2),
+Markdown round trip keeps unedited lines byte-identical (M2), no-arg ansi mode and the
+Save As prompt with overwrite confirmation (M3). Close after the owner's manual checks
+(`.harnez/scratch/488-m1/`, `488-m2/`, `488-m3/`).
