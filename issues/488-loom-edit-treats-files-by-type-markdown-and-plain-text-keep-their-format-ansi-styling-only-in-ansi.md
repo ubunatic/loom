@@ -293,3 +293,12 @@ Test runs as before; the host runs the full suite after your commits.
 The quota wrapper cannot run in your sandbox (`TAIA_BWRAP_SOCK not set`); the host runs the
 tests. After fixing, run `go vet` and `gofmt -l` only, commit with suffix `(issue 488 M2)`, and
 the host verifies.
+
+## M2 delivered (Markdown subset), 2026-11-20
+Commits `055833c9`, `0b6df825`, `863a2a4b`, `05275652`, `ddd42a4e`, fix-up `b98279f1`,
+`f859981e`; API snapshots `a3217cda`, `e14df208` (host). Typing is never refused; style
+actions are refused only when a touched line would not read back; no-selection style keys set
+the typing style. Host `make test`: only the 6 baseline sandbox failures; loom installed.
+Owner check pending with `.harnez/scratch/488-m2/` (originals in `orig/`).
+Known limits (accepted): a space between bold and italic runs may lose the edge style on
+reload; a typed plain fence opener starts a fence on reload; search matches rendered text.
