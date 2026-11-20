@@ -132,3 +132,16 @@ in the loom config. Decision (host, decide mode):
     closely.
 13. The 473 OSC 52 gate was not found in code; the owner's in-session check decides whether
     copy survives inside a `loom session` tab.
+
+## M1 delivered (OSC 52 copy, clipboard modes, container walk), 2026-11-20
+Commits `193c124b` shared container walk, `a475159a` helper backend, `e491df8a` RichTextEdit
+copy/cut/paste, `68d0a62a` TextEntry spec bindings, `568a6dcd` `editor.yaml` clipboard,
+`7ced5773` docs; API snapshot `49ad82ea` (host; matches the plan's export list).
+Host `make test`: baseline sandbox failures only, plus one flake
+(`TestRecordReplaysToTheLastFrame/inline`, failed once under full-suite load; 3/3 green alone
+and on the pre-M1 commit; filed separately). TextEntry diff keeps 436's contract.
+Accepted: no-helper `system`/`both` fall back to terminal (OSC 52); paste in `system`/`both`
+may block up to the 500 ms timeout; the hang stub's `time.Sleep` runs in the re-exec'd helper,
+not as a test wait.
+Open: owner check (foot, and inside a `loom session` tab for 473). `system`/`both` and M2
+(multi-type canary) need `wl-clipboard` installed.
