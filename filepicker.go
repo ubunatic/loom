@@ -25,6 +25,9 @@ type FilePickerOptions struct {
 	Mode FilePickerMode
 	// FileName seeds the destination name in save mode.
 	FileName string
+	// NamePlaceholder is a dim hint shown while the save name field is empty. Enter
+	// with an empty field saves under this name, and FileName returns it.
+	NamePlaceholder string
 	// FocusFileName starts save mode with the destination name field focused.
 	FocusFileName bool
 	// Patterns are filepath.Match globs applied to file names; directories are never filtered.
@@ -65,6 +68,7 @@ func NewFilePicker(dir string, options FilePickerOptions) (*FilePicker, error) {
 	if options.Mode == FilePickerSave {
 		p.fileName = NewTextInput(options.FileName)
 		p.fileName.Prompt = "Name: "
+		p.fileName.Placeholder = options.NamePlaceholder
 		p.nameFocus = options.FocusFileName
 	}
 	if options.Style != (ChoiceStyle{}) {
@@ -91,12 +95,16 @@ func (p *FilePicker) Entries() []FileEntry { return append([]FileEntry(nil), p.e
 // List returns the underlying Choice for host customization.
 func (p *FilePicker) List() *Choice { return p.list }
 
-// FileName returns the destination name entered in save mode.
+// FileName returns the destination name entered in save mode. An empty name field
+// returns NamePlaceholder, the name that Enter saves under.
 func (p *FilePicker) FileName() string {
 	if p.fileName == nil {
 		return ""
 	}
-	return p.fileName.Value()
+	if name := p.fileName.Value(); name != "" {
+		return name
+	}
+	return p.options.NamePlaceholder
 }
 
 // Selected returns the current directory entry, if one is selected.
@@ -264,7 +272,7 @@ func (p *FilePicker) ConsumeKey(e KeyEvent) EventResult {
 	}
 	if e.Is("enter") {
 		if p.fileName != nil && p.nameFocus {
-			name := p.fileName.Value()
+			name := p.FileName()
 			if name == "" {
 				return Handled()
 			}

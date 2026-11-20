@@ -3,10 +3,6 @@
 
 package loom
 
-import (
-	"ubunatic.com/loom/measure"
-)
-
 // Draw renders visible lines and styled spans, scrolls the cursor (or, while
 // unfocused, a revealed highlight) into view, paints selected text, and places the terminal cursor when focused.
 func (e *RichTextEdit) Draw(c *Canvas, r Rect) {
@@ -89,6 +85,9 @@ func (e *RichTextEdit) Draw(c *Canvas, r Rect) {
 		e.savePopup.Height = min(SpeccedDefaults.RichTextEdit.SavePopupMaxHeight, max(3, r.H-2))
 		e.savePopup.Draw(c, r)
 	}
+	if e.convert != nil {
+		e.convert.dialog.Draw(c, r)
+	}
 	if e.helpPopup != nil {
 		e.helpPopup.Width = min(SpeccedDefaults.RichTextEdit.HelpMaxWidth, max(4, r.W-2))
 		e.helpPopup.Height = min(SpeccedDefaults.RichTextEdit.HelpMaxHeight, max(3, r.H))
@@ -103,7 +102,7 @@ func (e *RichTextEdit) Draw(c *Canvas, r Rect) {
 // already painted the popover, while a help or save popup is open (those are
 // drawn above the popover), or when no popover is open.
 func (e *RichTextEdit) DrawPopover(c *Canvas, r Rect) {
-	if e == nil || c == nil || !e.DeferPopover || e.helpPopup != nil || e.savePopup != nil {
+	if e == nil || c == nil || !e.DeferPopover || e.helpPopup != nil || e.savePopup != nil || e.convert != nil {
 		return
 	}
 	if e.ShowFileBar && r.H > 0 {
@@ -156,24 +155,31 @@ func (e *RichTextEdit) drawLine(c *Canvas, rect Rect, line RichLine, lineIndex i
 	start, end := e.selectionLineBounds(lineIndex)
 	col, offset := 0, 0
 	for _, span := range line.Spans {
-		for _, cluster := range measure.Clusters(span.Text) {
-			w := measure.StringWidth(cluster)
+		for _, cluster := range richClusters(span.Text) {
+			text, w := richClusterDisplay(cluster, col)
 			runeCount := len([]rune(cluster))
 			selected := e.HasSelection && offset < end && offset+runeCount > start
+			style := e.spanStyle(span)
+			for _, highlight := range e.Highlights {
+				from, to := highlight.From, highlight.To
+				if (lineIndex > from.Line || lineIndex == from.Line && offset+runeCount > from.Offset) &&
+					(lineIndex < to.Line || lineIndex == to.Line && offset < to.Offset) {
+					style = richOverlayStyle(style, highlight.Style, e.toolbarTheme().Selection.Color())
+				}
+			}
+			if selected {
+				style = e.selectionStyle(style)
+			}
 			x := rect.X + col - e.ScrollX
-			if w > 0 && x >= rect.X && x+w <= rect.X+rect.W {
-				style := e.spanStyle(span)
-				for _, highlight := range e.Highlights {
-					from, to := highlight.From, highlight.To
-					if (lineIndex > from.Line || lineIndex == from.Line && offset+runeCount > from.Offset) &&
-						(lineIndex < to.Line || lineIndex == to.Line && offset < to.Offset) {
-						style = richOverlayStyle(style, highlight.Style, e.toolbarTheme().Selection.Color())
+			if cluster == "\t" {
+				// A tab draws one blank cell for each column up to its stop.
+				for i := range w {
+					if x+i >= rect.X && x+i < rect.X+rect.W {
+						c.Set(x+i, rect.Y+lineIndex-e.ScrollY, Cell{Text: " ", Style: style})
 					}
 				}
-				if selected {
-					style = e.selectionStyle(style)
-				}
-				c.Set(x, rect.Y+lineIndex-e.ScrollY, Cell{Text: cluster, Style: style})
+			} else if w > 0 && x >= rect.X && x+w <= rect.X+rect.W {
+				c.Set(x, rect.Y+lineIndex-e.ScrollY, Cell{Text: text, Style: style})
 			}
 			col += w
 			offset += runeCount

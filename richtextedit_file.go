@@ -84,11 +84,13 @@ func IsMarkupPath(path string) bool {
 }
 
 // NewRichTextEditFromFile creates a RichTextEdit populated with content from path.
-// A .tui path is parsed as bracket markup and saved with ToMarkup; a markup
-// syntax error is returned with the path, line and column. Other paths use ANSI.
-// If path does not exist, it initializes an empty document bound to path.
-// It sets FilePath = path and ShowFileBar = true. Markup [image] tags show
-// their alt text; use NewRichTextEditFromFileWith to render images.
+// The file type follows the path (see spec file_types): .ansi and .ans load as
+// ANSI, .tui as bracket markup, and text types (Markdown, plain code and data)
+// load as text, so escape bytes stay literal and save back unchanged. A markup
+// syntax error is returned with the path, line and column. If path does not
+// exist, it initializes an empty document bound to path. It sets FilePath = path
+// and ShowFileBar = true. Markup [image] tags show their alt text; use
+// NewRichTextEditFromFileWith to render images.
 func NewRichTextEditFromFile(path string) (*RichTextEdit, error) {
 	return NewRichTextEditFromFileWith(path, MarkupOptions{})
 }
@@ -98,22 +100,34 @@ func NewRichTextEditFromFile(path string) (*RichTextEdit, error) {
 // Saving writes rendered images as styled cells, not as [image] tags.
 func NewRichTextEditFromFileWith(path string, opts MarkupOptions) (*RichTextEdit, error) {
 	doc := &RichDocument{}
+	fileType := richFileTypeForPath(path)
+	var format richFileFormat
+	var source []markdownSourceLine
 	data, err := os.ReadFile(path)
-	if err == nil && IsMarkupPath(path) {
+	switch {
+	case err == nil && fileType == richFileTUI:
 		doc, err = ParseMarkupWith(string(data), opts)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
-	} else if err == nil {
+	case err == nil && fileType == richFileMarkdown:
+		*doc, format, source = richDocumentFromMarkdown(string(data))
+	case err == nil && fileType == richFilePlain:
+		*doc, format = richDocumentFromText(string(data))
+	case err == nil:
 		doc.FromANSI(string(data))
-	} else if os.IsNotExist(err) && SpeccedDefaults.RichTextEdit.CreateMissingFile {
+	case os.IsNotExist(err) && SpeccedDefaults.RichTextEdit.CreateMissingFile:
 		doc.Lines = []RichLine{{}}
-	} else {
+		format.finalNewline = SpeccedDefaults.RichTextEdit.FinalNewline
+	default:
 		return nil, fmt.Errorf("read RichTextEdit file %q: %w", path, err)
 	}
 	edit := NewRichTextEdit(doc)
 	edit.FilePath = path
 	edit.ShowFileBar = true
+	edit.fileType = fileType
+	edit.fileFormat = format
+	edit.markdownSource = source
 	edit.notifiedState = edit.DocState()
 	return edit, nil
 }
@@ -140,6 +154,8 @@ func (e *RichTextEdit) RequestClose() {
 func (e *RichTextEdit) Close() {
 	e.Document = &RichDocument{Lines: []RichLine{{}}}
 	e.FilePath = ""
+	e.fileType, e.fileFormat = richFileANSI, richFileFormat{}
+	e.markdownSource = nil
 	e.LastSaveError = nil
 	e.Cursor = RichPosition{}
 	e.ClearSelection()
@@ -161,8 +177,12 @@ func (e *RichTextEdit) Save() error {
 
 // SaveAs serializes the document, writes it to path, and associates path only
 // after both serialization and writing succeed. Without SerializeDocument the
-// format follows path: .tui writes markup, anything else ANSI, so Save As
-// to another extension converts the document.
+// format follows the path type (spec file_types): .tui writes markup, .ansi and
+// .ans write SGR, and text types write visible text with no styles, so Save As
+// to another type converts the document. A text file drops styles: the save
+// picker asks first when the picked name would drop them (a plain-text name
+// drops every style; a Markdown name drops any style the subset cannot keep),
+// but a direct SaveAs call writes the type's bytes without asking.
 func (e *RichTextEdit) SaveAs(path string) error {
 	defer e.notifyStateChange()
 	if path == "" {
@@ -171,28 +191,39 @@ func (e *RichTextEdit) SaveAs(path string) error {
 	}
 	e.ensureDocument()
 	e.Document.normalize()
+	target := richFileTypeForPath(path)
+	format := e.saveFormat()
 	var data []byte
 	var err error
-	if e.SerializeDocument == nil && IsMarkupPath(path) {
-		data = []byte(e.Document.ToMarkup())
-	} else if e.SerializeDocument == nil {
-		text := e.Document.ToANSI()
-		if SpeccedDefaults.RichTextEdit.FinalNewline {
-			text += "\n"
-		}
-		data = []byte(text)
-	} else {
+	var source []markdownSourceLine
+	switch {
+	case e.SerializeDocument != nil:
 		data, err = e.SerializeDocument(e.Document)
 		if err != nil {
 			e.LastSaveError = fmt.Errorf("loom: serialize rich document: %w", err)
 			return e.LastSaveError
 		}
+	case target == richFileTUI:
+		data = []byte(e.Document.ToMarkup())
+	case target == richFileANSI:
+		text := e.Document.ToANSI()
+		if SpeccedDefaults.RichTextEdit.FinalNewline {
+			text += "\n"
+		}
+		data = []byte(text)
+	case target == richFileMarkdown:
+		text, lines := markdownFileBytes(e.Document, format, e.markdownSource)
+		data, source = []byte(text), lines
+	default:
+		data = []byte(richTextFileBytes(e.Document, format))
 	}
 	if err := os.WriteFile(path, data, os.FileMode(SpeccedDefaults.RichTextEdit.FileMode)); err != nil {
 		e.LastSaveError = fmt.Errorf("loom: write rich document %q: %w", path, err)
 		return e.LastSaveError
 	}
 	e.FilePath = path
+	e.fileType, e.fileFormat = target, format
+	e.markdownSource = source
 	e.LastSaveError = nil
 	e.savedDocument = cloneRichDocumentLines(e.Document)
 	return nil
@@ -223,15 +254,31 @@ func cloneRichDocumentLines(doc *RichDocument) []RichLine {
 	return lines
 }
 
+// openSavePicker opens the save destination picker for the document. A document
+// with a path starts in its directory with its file name; a pathless document
+// starts in the working directory with an empty name field that shows the spec
+// untitled_file_name as a placeholder, which Enter saves under.
 func (e *RichTextEdit) openSavePicker() error {
-	directory, name := ".", ""
-	if e.FilePath != "" {
-		directory, name = filepath.Dir(e.FilePath), filepath.Base(e.FilePath)
+	if e.FilePath == "" {
+		return e.openSavePickerAt(".", "", SpeccedDefaults.RichTextEdit.UntitledFileName)
 	}
+	return e.openSavePickerAt(filepath.Dir(e.FilePath), filepath.Base(e.FilePath), "")
+}
+
+// openSavePickerAt opens the save picker in directory with name seeding its name
+// field and placeholder shown while that field is empty.
+func (e *RichTextEdit) openSavePickerAt(directory, name, placeholder string) error {
 	picker, err := NewFilePicker(directory, FilePickerOptions{
-		Mode:     FilePickerSave,
-		FileName: name,
+		Mode:            FilePickerSave,
+		FileName:        name,
+		NamePlaceholder: placeholder,
 		OnSave: func(path string) error {
+			if e.convertNeeded(path) {
+				e.savePicker = nil
+				e.savePopup = nil
+				e.openConvert(path)
+				return nil
+			}
 			if err := e.SaveAs(path); err != nil {
 				return err
 			}

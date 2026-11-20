@@ -97,32 +97,6 @@ func (d *RichDocument) FromANSI(input string) {
 	}
 }
 
-// ToANSI serializes visible text and SGR styling, ending with a full reset when
-// the document contains styled text.
-// Pill labels are serialized as text; semantic metadata remains in the document.
-func (d RichDocument) ToANSI() string {
-	var out strings.Builder
-	currentStyle := Style{}
-	styled := false
-	for lineIndex, line := range d.Lines {
-		for _, span := range line.Spans {
-			if span.Style != currentStyle {
-				out.WriteString(span.Style.ANSI())
-				currentStyle = span.Style
-				styled = true
-			}
-			out.WriteString(span.Text)
-		}
-		if lineIndex+1 < len(d.Lines) {
-			out.WriteByte('\n')
-		}
-	}
-	if styled {
-		out.WriteString("\x1b[0m")
-	}
-	return out.String()
-}
-
 // ToPlainText returns visible text, with logical lines joined by LF.
 func (d RichDocument) ToPlainText() string {
 	lines := make([]string, len(d.Lines))

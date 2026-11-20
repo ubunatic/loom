@@ -669,6 +669,9 @@ type Box struct {
     and Height are preferred outer dimensions used by Frame. YAML frames load
     Border from Loom's embedded spec; Go callers supply it.
 
+func (b *Box) ChildWidgets() []Widget
+    ChildWidgets returns the box's child.
+
 func (b *Box) ConsumeKey(k KeyEvent) EventResult
     ConsumeKey forwards input to the child, if present.
 
@@ -1121,6 +1124,45 @@ type ChoiceStyle struct {
 func DefaultChoiceStyle() ChoiceStyle
     DefaultChoiceStyle returns styles derived from the specced default theme.
 
+type ClipboardBackend interface {
+	// Copy replaces the system clipboard with text.
+	Copy(text string) error
+	// Paste returns the system clipboard as sanitised plain text.
+	Paste() (string, error)
+}
+    ClipboardBackend reads and writes plain text on the operating system
+    clipboard. Each call returns within the backend's own timeout.
+
+func DetectSystemClipboard(timeout time.Duration, maxBytes int) ClipboardBackend
+    DetectSystemClipboard returns a backend for the first clipboard helper
+    that the session can use: wl-copy and wl-paste on Wayland, xclip on X11,
+    pbcopy and pbpaste on macOS. It returns nil when no helper is found on PATH
+    or when timeout or maxBytes is not positive. timeout bounds each helper run,
+    and maxBytes caps the text in either direction.
+
+type ClipboardMode int
+    ClipboardMode selects how RichTextEdit copies and pastes. The zero value is
+    ClipboardTerminal, which starts no helper process.
+
+const (
+	// ClipboardTerminal writes copies as OSC 52 and pastes the internal clip.
+	ClipboardTerminal ClipboardMode = iota
+	// ClipboardSystem copies to and pastes from the system clipboard helper only.
+	ClipboardSystem
+	// ClipboardBoth writes OSC 52 and the system clipboard, and pastes from the
+	// system clipboard.
+	ClipboardBoth
+)
+func ParseClipboardMode(name string) (ClipboardMode, error)
+    ParseClipboardMode maps a configuration name (terminal, system or both) to
+    its ClipboardMode.
+
+func (m ClipboardMode) String() string
+    String returns the configuration name of the mode.
+
+func (m *ClipboardMode) UnmarshalYAML(value *yaml.Node) error
+    UnmarshalYAML reads a clipboard mode name: terminal, system or both.
+
 type ClockDefaults = specdefaults.ClockDefaults
     ClockDefaults defines the labels for timer and stopwatch controls.
 
@@ -1513,9 +1555,10 @@ type DurationFormatter func(time.Duration) string
     or Stopwatch. A nil formatter uses mm:ss, growing to h:mm:ss as needed.
 
 type EditorConfig struct {
-	Theme     string `yaml:"theme" json:"theme"`
-	MouseGrab bool   `yaml:"mousegrab" json:"mousegrab"`
-	AltScreen bool   `yaml:"altscreen" json:"altscreen"`
+	Theme     string        `yaml:"theme" json:"theme"`
+	MouseGrab bool          `yaml:"mousegrab" json:"mousegrab"`
+	AltScreen bool          `yaml:"altscreen" json:"altscreen"`
+	Clipboard ClipboardMode `yaml:"clipboard" json:"clipboard"`
 }
     EditorConfig holds preferences loaded from editor.yaml or spec defaults.
 
@@ -1647,7 +1690,8 @@ func (p *FilePicker) Entries() []FileEntry
     Entries returns the selectable or navigable entries currently shown.
 
 func (p *FilePicker) FileName() string
-    FileName returns the destination name entered in save mode.
+    FileName returns the destination name entered in save mode. An empty name
+    field returns NamePlaceholder, the name that Enter saves under.
 
 func (p *FilePicker) List() *Choice
     List returns the underlying Choice for host customization.
@@ -1673,6 +1717,9 @@ type FilePickerOptions struct {
 	Mode FilePickerMode
 	// FileName seeds the destination name in save mode.
 	FileName string
+	// NamePlaceholder is a dim hint shown while the save name field is empty. Enter
+	// with an empty field saves under this name, and FileName returns it.
+	NamePlaceholder string
 	// FocusFileName starts save mode with the destination name field focused.
 	FocusFileName bool
 	// Patterns are filepath.Match globs applied to file names; directories are never filtered.
@@ -1788,6 +1835,9 @@ func (f *Frame) ApplyTheme(theme ThemeColors)
 
 func (f *Frame) Box(id string) *Box
     Box returns a pointer to the box with matching ID, or nil if not found.
+
+func (f *Frame) ChildWidgets() []Widget
+    ChildWidgets returns the child of each frame box.
 
 func (f *Frame) ConsumeKey(k KeyEvent) EventResult
     ConsumeKey offers the event to the focused child before frame bindings.
@@ -1935,6 +1985,9 @@ func (g *Grid) ApplyTheme(theme ThemeColors)
 
 func (g *Grid) ChildRect(i int) Rect
     ChildRect returns the drawn bounds of child i from the most recent Draw.
+
+func (g *Grid) ChildWidgets() []Widget
+    ChildWidgets returns the grid cells.
 
 func (g *Grid) ConsumeKey(e KeyEvent) EventResult
     ConsumeKey moves focus with arrow keys; Enter calls OnSelect or delegates to
@@ -2955,6 +3008,9 @@ func NewPopup(title string, inner Widget) *Popup
 func (p *Popup) ApplyTheme(theme ThemeColors)
     ApplyTheme updates popup chrome and forwards the theme to its inner widget.
 
+func (p *Popup) ChildWidgets() []Widget
+    ChildWidgets returns the popup's inner widget.
+
 func (p *Popup) ConsumeKey(e KeyEvent) (quit EventResult)
     ConsumeKey forwards to Inner while Open; Esc closes the popup.
 
@@ -3303,9 +3359,11 @@ func (d *RichDocument) FromANSI(input string)
     commands. CRLF and bare CR line endings are normalized to LF.
 
 func (d RichDocument) ToANSI() string
-    ToANSI serializes visible text and SGR styling, ending with a full reset
-    when the document contains styled text. Pill labels are serialized as text;
-    semantic metadata remains in the document.
+    ToANSI serializes visible text and SGR styling. Each span emits only the
+    codes that change from the previous span. A reset closes styled text before
+    each line break, so a line that ends in plain text has no reset. Empty spans
+    emit nothing. Pill labels are serialized as text; semantic metadata remains
+    in the document.
 
 func (d RichDocument) ToMarkup() string
     ToMarkup serializes d as .tui bracket markup. Each styled span becomes one
@@ -3355,6 +3413,7 @@ type RichTextEdit struct {
 	// cursor. A highlight with Reveal set is kept in view while unfocused.
 	Highlights  []RichTextHighlight
 	ActiveStyle Style
+
 	ScrollX     int
 	ScrollY     int
 	ShowCursor  bool
@@ -3408,11 +3467,13 @@ func NewRichTextEdit(doc *RichDocument) *RichTextEdit
 
 func NewRichTextEditFromFile(path string) (*RichTextEdit, error)
     NewRichTextEditFromFile creates a RichTextEdit populated with content from
-    path. A .tui path is parsed as bracket markup and saved with ToMarkup;
-    a markup syntax error is returned with the path, line and column. Other
-    paths use ANSI. If path does not exist, it initializes an empty document
-    bound to path. It sets FilePath = path and ShowFileBar = true. Markup image
-    tags show their alt text; use NewRichTextEditFromFileWith to render images.
+    path. The file type follows the path (see spec file_types): .ansi and .ans
+    load as ANSI, .tui as bracket markup, and text types (Markdown, plain
+    code and data) load as text, so escape bytes stay literal and save back
+    unchanged. A markup syntax error is returned with the path, line and column.
+    If path does not exist, it initializes an empty document bound to path.
+    It sets FilePath = path and ShowFileBar = true. Markup image tags show their
+    alt text; use NewRichTextEditFromFileWith to render images.
 
 func NewRichTextEditFromFileWith(path string, opts MarkupOptions) (*RichTextEdit, error)
     NewRichTextEditFromFileWith is NewRichTextEditFromFile with options for
@@ -3510,14 +3571,36 @@ func (e *RichTextEdit) Save() error
 func (e *RichTextEdit) SaveAs(path string) error
     SaveAs serializes the document, writes it to path, and associates path only
     after both serialization and writing succeed. Without SerializeDocument the
-    format follows path: .tui writes markup, anything else ANSI, so Save As to
-    another extension converts the document.
+    format follows the path type (spec file_types): .tui writes markup, .ansi
+    and .ans write SGR, and text types write visible text with no styles, so
+    Save As to another type converts the document. A text file drops styles: the
+    save picker asks first when the picked name would drop them (a plain-text
+    name drops every style; a Markdown name drops any style the subset cannot
+    keep), but a direct SaveAs call writes the type's bytes without asking.
+
+func (e *RichTextEdit) SetClipboard(mode ClipboardMode, backend ClipboardBackend)
+    SetClipboard selects how copy and paste reach the system clipboard.
+    The backend serves the system and both modes; a nil backend keeps paste on
+    the internal clip. The zero mode is ClipboardTerminal.
+
+func (e *RichTextEdit) SetClipboardWriter(write func(string))
+    SetClipboardWriter sets the callback that receives copied and cut text as an
+    OSC 52 request. Pane binds it when the widget is in its tree; it is used in
+    the terminal and both modes.
 
 func (e *RichTextEdit) SetFocus(focused bool)
     SetFocus sets the editor focus state.
 
 func (e *RichTextEdit) SetSelection(from, to RichPosition)
     SetSelection sets a half-open selection range in rune offsets.
+
+func (e *RichTextEdit) StyleNotice() string
+    StyleNotice returns why the last style key or edit was refused in a Markdown
+    file, or "" when nothing was refused since the last key.
+
+func (e *RichTextEdit) StyledFile() bool
+    StyledFile reports whether the file keeps colour and box styling (ansi and
+    tui files). Text files show no colour, box or formatting items.
 
 type RichTextEditDefaults = specdefaults.RichTextEditDefaults
     RichTextEditDefaults defines selection and popover presentation defaults.
@@ -4029,6 +4112,9 @@ type Split struct {
 func NewSplit(first, second Widget) *Split
     NewSplit returns an evenly divided horizontal split with a one-cell divider.
 
+func (s *Split) ChildWidgets() []Widget
+    ChildWidgets returns the first and second panes.
+
 func (s *Split) ConsumeKey(e KeyEvent) EventResult
     ConsumeKey traverses children with Tab and Shift-Tab, then delegates other
     keys to the focused child.
@@ -4091,6 +4177,9 @@ func NewStack(dir StackDir, children ...Widget) *Stack
 
 func (s *Stack) ApplyTheme(theme ThemeColors)
     ApplyTheme forwards the theme to all children that implement Themeable.
+
+func (s *Stack) ChildWidgets() []Widget
+    ChildWidgets returns the stacked children.
 
 func (s *Stack) ConsumeKey(e KeyEvent) EventResult
     ConsumeKey forwards to the focused child; Tab cycles focus.
@@ -4359,6 +4448,9 @@ func (t *Tabs) Add(tab Tab) int
 func (t *Tabs) ApplyTheme(theme ThemeColors)
     ApplyTheme restyles the tab bar and forwards the theme to all children that
     implement Themeable.
+
+func (t *Tabs) ChildWidgets() []Widget
+    ChildWidgets returns the tab widgets.
 
 func (t *Tabs) ConsumeKey(e KeyEvent) EventResult
     ConsumeKey applies configured navigation (and SwitchKey, if set), delegating
@@ -5190,6 +5282,9 @@ func NewViewport(child Widget) *Viewport
 func (v *Viewport) ApplyTheme(theme ThemeColors)
     ApplyTheme updates the viewport surface, scrollbar, and themeable child.
 
+func (v *Viewport) ChildWidgets() []Widget
+    ChildWidgets returns the scrolled child.
+
 func (v *Viewport) ConsumeKey(e KeyEvent) EventResult
     ConsumeKey scrolls the viewport or forwards an unhandled key to its child.
 
@@ -5244,6 +5339,13 @@ type WidgetActivator interface {
 }
     WidgetActivator is an optional lifecycle hook called on tab selection,
     including selection of the already active tab.
+
+type WidgetChildren interface {
+	ChildWidgets() []Widget
+}
+    WidgetChildren is implemented by widgets that hold child widgets.
+    Pane walks the tree through it to bind host hooks (clipboard, invalidation,
+    ticker reset) to every widget that needs one. Nil entries are skipped.
 
 type WidgetUnwrapper interface {
 	Unwrap() Widget

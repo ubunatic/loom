@@ -724,7 +724,13 @@ func countQuits(v *editView) *int {
 
 func newDirtyEditView(t *testing.T) (*editView, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "doc.txt")
+	return newDirtyEditViewAt(t, "doc.txt")
+}
+
+// newDirtyEditViewAt is newDirtyEditView for a file with the given base name.
+func newDirtyEditViewAt(t *testing.T, name string) (*editView, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
 	if err := os.WriteFile(path, []byte("Initial\n"), 0600); err != nil {
 		t.Fatal(err)
 	}

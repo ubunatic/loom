@@ -12,6 +12,7 @@ import (
 // It fires OnStateChange when the key changed the document state.
 func (e *RichTextEdit) ConsumeKey(key KeyEvent) EventResult {
 	defer e.notifyStateChange()
+	e.styleNotice = ""
 	return e.consumeKey(key)
 }
 
@@ -22,6 +23,9 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 			e.helpPopup = nil
 		}
 		return result
+	}
+	if e.convert != nil {
+		return e.convertKey(key)
 	}
 	if e.savePopup != nil {
 		popup := e.savePopup
@@ -53,7 +57,14 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 		e.ensureFileBar()
 		e.fileBar.menu.Open = false
 		e.fileBar.menu.SetFocus(false)
-		e.helpPopup = NewPopup(SpeccedDefaults.RichTextEdit.HelpTitle, newRichTextEditHelp(e.helpSections))
+		help := newRichTextEditHelp(e.helpSections)
+		switch {
+		case e.markdownFile():
+			help.sections = markdownHelpSections(help.sections)
+		case !e.styledFile():
+			help.sections = textFileHelpSections(help.sections)
+		}
+		e.helpPopup = NewPopup(SpeccedDefaults.RichTextEdit.HelpTitle, help)
 		return Handled()
 	}
 	if key.Is(SpeccedDefaults.RichTextEdit.HotkeyQuitBinding) {
@@ -93,6 +104,9 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 			e.SelectionFrom, e.SelectionTo, e.HasSelection = from, to, true
 			e.popoverSuppressed = e.PopoverDefaults.ArrowsCancelUnfocusedMenu
 		}()
+	}
+	if e.isStyleKey(key) && !e.styleKeyApplies(key) {
+		return Ignored()
 	}
 	if key.Is(SpeccedDefaults.Editor.HotkeyBoxBinding) {
 		if e.HasSelection {
@@ -149,7 +163,7 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 			e.ShowPopover = true
 		}
 		e.popoverExplicit = true
-		e.popoverFocus = 0
+		e.popoverFocus = e.firstPopoverAction()
 		e.popoverFocusSet = true
 	case key.Is(SpeccedDefaults.RichTextEdit.Bindings["copy"]...):
 		if e.cursorInVoid {
@@ -168,7 +182,7 @@ func (e *RichTextEdit) consumeKey(key KeyEvent) EventResult {
 			}
 		})
 	case key.Is(SpeccedDefaults.RichTextEdit.Bindings["paste"]...):
-		e.mutate(false, false, func() { e.insertRich(e.clipboard) })
+		e.mutate(false, false, func() { e.pasteClipboard() })
 	case key.Is(SpeccedDefaults.RichTextEdit.Bindings["undo"]...):
 		e.undo()
 	case key.Is(SpeccedDefaults.RichTextEdit.Bindings["redo"]...):

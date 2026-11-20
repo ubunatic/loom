@@ -162,7 +162,7 @@ func (e *RichTextEdit) popoverHotkeyIndex(key KeyEvent) int {
 		return -1
 	}
 	for i, hotkey := range SpeccedDefaults.RichTextEdit.PopoverHotkeys {
-		if hotkey != "" && strings.EqualFold(value, hotkey) {
+		if hotkey != "" && strings.EqualFold(value, hotkey) && e.popoverActionVisible(i) {
 			return i
 		}
 	}
@@ -170,7 +170,7 @@ func (e *RichTextEdit) popoverHotkeyIndex(key KeyEvent) int {
 }
 
 func (e *RichTextEdit) activatePopoverAction(index int) {
-	if index < 0 || index >= len(richPopoverActions) || !e.popoverActionEnabled(index) {
+	if index < 0 || index >= len(richPopoverActions) || !e.popoverActionVisible(index) || !e.popoverActionEnabled(index) {
 		return
 	}
 	action := richPopoverActions[index]
@@ -287,17 +287,20 @@ func (e *RichTextEdit) nextPopoverFocus(current, direction int) int {
 }
 
 func (e *RichTextEdit) popoverActionEnabled(index int) bool {
-	if index < 0 || index >= len(richPopoverActions) || richPopoverActions[index] == "Link" {
+	if index < 0 || index >= len(richPopoverActions) || richPopoverActions[index] == "Link" || !e.popoverActionVisible(index) {
 		return false
 	}
 	return e.HasSelection || richPopoverActions[index] == "Box" || richPopoverActions[index] == "ColorPicker" || richPopoverActions[index] == "Hamburger"
 }
 
 func (e *RichTextEdit) initialPopoverFocus() int {
-	if !e.HasSelection && e.popoverAtCursor {
+	if !e.styledFile() && !e.markdownFile() {
+		return e.firstPopoverAction()
+	}
+	if e.styledFile() && !e.HasSelection && e.popoverAtCursor {
 		return popoverActionIndex("Box")
 	}
-	if e.boxSelection != nil {
+	if e.styledFile() && e.boxSelection != nil {
 		return popoverActionIndex("Box")
 	}
 	for i, active := range []func(Style) bool{
@@ -309,7 +312,7 @@ func (e *RichTextEdit) initialPopoverFocus() int {
 			return i
 		}
 	}
-	return 0
+	return e.firstPopoverAction()
 }
 
 func (e *RichTextEdit) popoverCanShow() bool {
@@ -329,7 +332,7 @@ func (e *RichTextEdit) popoverCanShow() bool {
 	if anchorX < 0 || anchorX >= r.W || anchorY < 0 || anchorY >= r.H {
 		return false
 	}
-	width := richPopoverBarWidth()
+	width := e.popoverBarWidth()
 	if r.W < width {
 		return false
 	}

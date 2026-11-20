@@ -3,8 +3,6 @@
 
 package loom
 
-import "ubunatic.com/loom/measure"
-
 func (e *RichTextEdit) openPopoverColorPicker() {
 	style := e.ActiveStyle
 	if e.HasSelection {
@@ -13,13 +11,14 @@ func (e *RichTextEdit) openPopoverColorPicker() {
 		e.clampPosition(&from, lines)
 		line := lines[from.Line]
 		column := richLineColumn(line, from.Offset)
+		base := 0
 		for _, span := range line.Spans {
-			width := measure.StringWidth(span.Text)
-			if column < width {
+			width := richTextCellWidth(span.Text, base)
+			if column < base+width {
 				style = span.Style
 				break
 			}
-			column -= width
+			base += width
 		}
 	} else if !e.cursorInVoid {
 		lines := e.documentLines()
@@ -116,13 +115,14 @@ func colorRichLine(line RichLine, start, end int, target ColorPickerTarget, colo
 func (e *RichTextEdit) toggleAttribute(set func(*Style, bool), enabled func(Style) bool) {
 	if e.HasSelection {
 		from, to := e.selectionBounds()
-		e.mutate(false, false, func() { e.toggleRange(from, to, set, enabled) })
+		e.mutateStyle(from.Line, to.Line, func() { e.toggleRange(from, to, set, enabled) })
 		return
 	}
 	if from, to, ok := e.wordRange(e.Cursor); ok {
-		e.mutate(false, false, func() { e.toggleRange(from, to, set, enabled) })
+		e.mutateStyle(from.Line, to.Line, func() { e.toggleRange(from, to, set, enabled) })
 		return
 	}
+	// With no selection the key sets the typing style, as in ansi files.
 	set(&e.ActiveStyle, !enabled(e.ActiveStyle))
 	e.activeStyleSet = true
 }

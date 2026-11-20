@@ -163,7 +163,7 @@ func TestRichTextEditSaveSerializesDefaultColorsAsResets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"\x1b[39m\x1b[48;5;4mfg", "\x1b[38;5;7m\x1b[49mbg"} {
+	for _, want := range []string{"\x1b[48;5;4mfg", "\x1b[38;5;7m\x1b[49mbg"} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("saved ANSI %q missing reset sequence %q", data, want)
 		}
@@ -560,7 +560,7 @@ func TestRichTextEditSaveAsConvertsBetweenMarkupAndANSI(t *testing.T) {
 	if err := edit.SaveAs(ansi); err != nil {
 		t.Fatal(err)
 	}
-	want := (Style{Italic: true}).ANSI() + "x\x1b[0m\n"
+	want := "\x1b[3mx\x1b[0m\n"
 	if data, _ := os.ReadFile(ansi); string(data) != want {
 		t.Fatalf("ansi = %q, want %q", data, want)
 	}
@@ -582,5 +582,44 @@ func TestRichTextEditMarkupFileSyntaxError(t *testing.T) {
 	var me *MarkupError
 	if !errors.As(err, &me) || me.Line != 2 || me.Col != 11 || !strings.Contains(err.Error(), path) {
 		t.Fatalf("err = %v, want MarkupError 2:11 naming %s", err, path)
+	}
+}
+
+func TestRichTextEditPathlessSaveProposesUntitledANSI(t *testing.T) {
+	edit := NewRichTextEdit(nil)
+	if edit.fileType != richFileANSI {
+		t.Fatalf("no-arg document type = %v, want ansi", edit.fileType)
+	}
+	if err := edit.Save(); err != nil {
+		t.Fatalf("Save without path: %v", err)
+	}
+	if edit.savePicker == nil {
+		t.Fatal("pathless save did not open the save picker")
+	}
+	if got := edit.savePicker.FileName(); got != "untitled.ansi" {
+		t.Fatalf("proposed name = %q, want untitled.ansi", got)
+	}
+}
+
+func TestRichTextEditPathlessSaveEnterOnEmptyNameWritesPlaceholder(t *testing.T) {
+	t.Chdir(t.TempDir())
+	edit := NewRichTextEdit(nil)
+	if err := edit.Save(); err != nil {
+		t.Fatalf("Save without path: %v", err)
+	}
+	if got := edit.savePicker.fileName.Value(); got != "" {
+		t.Fatalf("pathless name field = %q, want empty so the placeholder shows", got)
+	}
+	edit.savePicker.ConsumeKey(KeyEvent{Key: "tab"})
+	edit.savePicker.ConsumeKey(KeyEvent{Key: "enter"})
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(wd, "untitled.ansi"); edit.FilePath != want || edit.savePicker != nil {
+		t.Fatalf("Enter on empty name set path %q, picker %v; want %q and no picker", edit.FilePath, edit.savePicker, want)
+	}
+	if _, err := os.Stat("untitled.ansi"); err != nil {
+		t.Fatalf("Enter on empty name did not write untitled.ansi: %v", err)
 	}
 }

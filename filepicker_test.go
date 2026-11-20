@@ -363,3 +363,92 @@ func TestFilePickerSingleClickSelectsRowsBeyondText(t *testing.T) {
 		}
 	}
 }
+
+func TestFilePickerSaveNamePlaceholderShownWhenEmpty(t *testing.T) {
+	picker, err := NewFilePicker(t.TempDir(), FilePickerOptions{Mode: FilePickerSave, NamePlaceholder: "untitled.ansi", FocusFileName: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	canvas := NewCanvas(40, 8)
+	picker.Draw(canvas, Rect{W: 40, H: 8})
+	if got := canvas.Get(6, 7).Text; got != "u" {
+		t.Fatalf("placeholder first cell = %q, want u after the Name: prompt", got)
+	}
+	if !canvas.Get(6, 7).Style.Dim {
+		t.Fatal("placeholder is not drawn dim")
+	}
+	if canvas.CursorX != 6 || canvas.CursorY != 7 {
+		t.Fatalf("cursor at %d,%d, want 6,7 at the start of the empty field", canvas.CursorX, canvas.CursorY)
+	}
+	if got := picker.FileName(); got != "untitled.ansi" {
+		t.Fatalf("FileName with an empty field = %q, want the placeholder", got)
+	}
+}
+
+func TestFilePickerSaveNameTypingDoesNotInheritPlaceholder(t *testing.T) {
+	picker, err := NewFilePicker(t.TempDir(), FilePickerOptions{Mode: FilePickerSave, NamePlaceholder: "untitled.ansi", FocusFileName: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range "notes" {
+		picker.ConsumeKey(KeyEvent{Text: string(r)})
+	}
+	if got := picker.FileName(); got != "notes" {
+		t.Fatalf("name typed over placeholder = %q, want notes", got)
+	}
+}
+
+func TestFilePickerSaveNameTypedExtensionGivesOnlyTypedText(t *testing.T) {
+	picker, err := NewFilePicker(t.TempDir(), FilePickerOptions{Mode: FilePickerSave, NamePlaceholder: "untitled.ansi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	picker.ConsumeKey(KeyEvent{Key: "tab"})
+	for _, r := range ".ansi" {
+		picker.ConsumeKey(KeyEvent{Text: string(r)})
+	}
+	if got := picker.FileName(); got != ".ansi" {
+		t.Fatalf("name after typing .ansi over the placeholder = %q, want .ansi", got)
+	}
+}
+
+func TestFilePickerSaveNameEnterOnEmptySavesPlaceholder(t *testing.T) {
+	savedPath := ""
+	picker, err := NewFilePicker(t.TempDir(), FilePickerOptions{
+		Mode:            FilePickerSave,
+		NamePlaceholder: "untitled.ansi",
+		FocusFileName:   true,
+		OnSave: func(path string) error {
+			savedPath = path
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	picker.ConsumeKey(KeyEvent{Key: "enter"})
+	if want := filepath.Join(picker.Directory().Path, "untitled.ansi"); savedPath != want {
+		t.Fatalf("Enter on empty name saved %q, want %q", savedPath, want)
+	}
+}
+
+func TestFilePickerSaveNameCallerSeedWinsOverPlaceholder(t *testing.T) {
+	savedPath := ""
+	picker, err := NewFilePicker(t.TempDir(), FilePickerOptions{
+		Mode:            FilePickerSave,
+		FileName:        "seed.ansi",
+		NamePlaceholder: "untitled.ansi",
+		FocusFileName:   true,
+		OnSave: func(path string) error {
+			savedPath = path
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	picker.ConsumeKey(KeyEvent{Key: "enter"})
+	if want := filepath.Join(picker.Directory().Path, "seed.ansi"); savedPath != want {
+		t.Fatalf("Enter with a caller seed saved %q, want %q", savedPath, want)
+	}
+}

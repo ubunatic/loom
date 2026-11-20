@@ -15,7 +15,14 @@ import (
 // new287View opens content in an edit view backed by a temp file.
 func new287View(t *testing.T, content string) (*editView, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "doc.txt")
+	return new287ViewAt(t, "doc.txt", content)
+}
+
+// new287ViewAt opens content in a file with the given base name; the name picks
+// the file type (.ansi keeps styling, .txt is plain text).
+func new287ViewAt(t *testing.T, name, content string) (*editView, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +313,7 @@ func Test287InvisibleSearchPanelDoesNotSwallowClicks(t *testing.T) {
 
 // Expected red before M2: mouse edits (popover Frame) never refresh matches.
 func Test287MouseEditRefreshesMatches(t *testing.T) {
-	view, _ := new287View(t, "alpha beta alpha\n")
+	view, _ := new287ViewAt(t, "doc.ansi", "alpha beta alpha\n")
 	view.ConsumeKey(loom.KeyEvent{Key: "ctrl-f"})
 	type287(view, "alpha")
 	view.ConsumeKey(loom.KeyEvent{Key: "tab"})

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -44,6 +45,19 @@ func configureEditPane(pane *loom.Pane, cfg loom.EditorConfig) {
 	} else {
 		pane.SetScreenMode(loom.ScreenInline)
 	}
+}
+
+// configureClipboard gives the editor its clipboard mode and the system helper
+// found on this host. Without a helper, system and both fall back to terminal
+// so that copy still reaches the terminal as OSC 52.
+func configureClipboard(edit *loom.RichTextEdit, cfg loom.EditorConfig) {
+	defs := loom.SpeccedDefaults.Editor
+	backend := loom.DetectSystemClipboard(defs.ClipboardTimeout, defs.ClipboardMaxBytes)
+	mode := cfg.Clipboard
+	if backend == nil {
+		mode = loom.ClipboardTerminal
+	}
+	edit.SetClipboard(mode, backend)
 }
 
 type editView struct {
@@ -142,6 +156,7 @@ func newEditViewWith(edit *loom.RichTextEdit, path string, cfg loom.EditorConfig
 // bindEdit subscribes the host status line to the editor's document state,
 // which is the single source of the Saved/Modified indicator.
 func (v *editView) bindEdit() {
+	configureClipboard(v.edit, v.config)
 	// The popover captures clicks above the search panel, so it is painted last.
 	v.edit.DeferPopover = true
 	v.edit.AddHelpSection(helpSection())
@@ -253,6 +268,12 @@ func (v *editView) hotkeyBar() *loom.HintBar {
 		}},
 	}
 
+	if !v.edit.StyledFile() {
+		// Text files have no box mode, so the box hint is not shown (issue 488 M1).
+		entries = slices.DeleteFunc(entries, func(entry loom.HintEntry) bool {
+			return entry.Binding == editorDefs.HotkeyBoxBinding
+		})
+	}
 	bar := &loom.HintBar{Entries: entries, Style: style}
 	return bar
 }
@@ -858,6 +879,12 @@ func richLinePlainText(line loom.RichLine) string {
 		sb.WriteString(span.Text)
 	}
 	return sb.String()
+}
+
+// ChildWidgets lists the RichTextEdit so that host hooks (clipboard writer,
+// invalidation, ticker reset) reach it through the library's tree walks.
+func (v *editView) ChildWidgets() []loom.Widget {
+	return []loom.Widget{v.edit}
 }
 
 // ModalMouseTarget exposes overlays in visual order to the library dispatcher.

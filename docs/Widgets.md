@@ -28,6 +28,11 @@ presentation wrapper focus on drawing and input without forwarding each optional
 interface. `loom.UnwrapWidget` returns the innermost widget when a host needs to
 look up another optional interface, such as `loom.Themeable`.
 
+Containers and wrappers that hold child widgets implement `ChildWidgets() []Widget`.
+`loom.WidgetChildren` returns that list, and `Pane` walks the whole tree through
+it for clipboard writers, invalidation and ticker hooks. A wrapper that holds a
+child must list it, or hooks on that child are not bound.
+
 ```go
 type bordered struct{ child loom.Widget }
 
@@ -163,7 +168,7 @@ Loom extracts common terminal file-browsing and launch operations into clean, po
 ### Reusable File Picker (`loom.FilePicker`)
 `FilePicker` browses directories using `ReadDirectory`, filters files with `filepath.Match` patterns, and calls `OnSelect` with the chosen path. File mode navigates directories and selects regular files; directory mode selects directories and filters out files. Esc calls `OnCancel`; backspace navigates to the parent directory when the filter is empty.
 
-`FilePickerSave` adds a filename field and calls `OnSave` (or `OnSelect`) with
+`FilePickerSave` adds a filename field (`NamePlaceholder` shows a dim hint while it is empty) and calls `OnSave` (or `OnSelect`) with
 the destination path. A divider separates the directory search/list from the
 filename field. Tab and Shift+Tab switch focus and cursor between the filename
 field and directory search; set `FocusFileName` to start with the filename field
@@ -445,14 +450,67 @@ with arrow keys or the mouse wheel; clicking its backdrop closes it. F10 and
 Ctrl+Q quit the gallery. Hosts check `ModalOpen()` and route input to the editor
 first while a popup is open, including mouse events outside the editor bounds.
 The save picker opens as a bounded, bordered popup with directory search active;
-clicking outside closes it. `Save` and `SaveAs` use
-`RichDocument.ToANSI` unless `SerializeDocument` supplies an application format.
+clicking outside closes it. A pathless document opens with an empty name field that shows `untitled_file_name` as a dim placeholder (`FilePickerOptions.NamePlaceholder`); typing starts a fresh name, and Enter with the field empty saves under the placeholder. `FilePicker.FileName()` returns the placeholder while the field is empty. `Save` and `SaveAs` pick the format from the path (see File types below) unless
+`SerializeDocument` supplies an application format.
 Save errors remain available in `LastSaveError` and appear in the file bar.
+
+Save As question (issue 488 M3): when the name picked in the save picker would
+drop styles, the picker does not write. It opens a question instead. A plain-text
+name drops every style, link and code mark; a Markdown name drops any style the
+subset cannot keep (colour, dim, inverse, links and code). The question has these
+buttons, in order, and Cancel is the default:
+- Cancel returns to the save picker with the typed name.
+- Keep Markdown appears only when the styles fit the Markdown subset. Otherwise
+  the question's body says that Markdown keeps only bold, italic, underline and
+  strike, and the button is omitted rather than disabled.
+- Keep ANSI and Keep TUI save the document as that type, with the extension
+  changed to the type's first spec extension.
+- Clear styles and save removes the styles, links and code marks in memory as one
+  undoable edit, then saves as the picked name.
+
+Keep Markdown, Keep ANSI and Keep TUI use the type's first spec extension. When
+that changes the picked name and the new name already exists, a second question
+asks Overwrite file, with Cancel as the default. A name the user picked as typed
+keeps its silent overwrite. Left and right move
+between the buttons, Enter or a click chooses one, and Esc or a press outside the
+question is Cancel. Tab is not consumed, following the Tab policy, so the question
+does not move focus itself. A question is modal in the same way as the save picker
+(see section 17). Direct `SaveAs` calls and Save on a file that already has a path
+never ask; they write the type's bytes as before.
 The File menu contains document actions only; Ctrl+Space continues to open the
 selection formatting popover. While the embedded ColorPicker is open, Up and
 Down move between foreground and background rows at the same column; Tab follows the host's normal
 focus traversal. Enter applies the active row and closes the picker, while Esc closes
 without further application and Ctrl+Space closes the entire formatting popover.
+
+File types: `RichTextEdit` picks the type from the path (case-insensitive) on
+every load and save. `.ansi`/`.ans` and an empty path use ANSI, `.tui` uses
+markup, and `.md`, `.markdown`, `.txt` and unknown extensions are Markdown.
+Spec `rich_text_edit.file_types` lists the code and data extensions and the
+names `Makefile` and `Dockerfile`, which are plain text. A Markdown file renders
+the subset: `**bold**`, `*italic*` (`***both***`), `~~strike~~`, `<ins>`/`<u>`
+underline, and a backslash escaping `\*`, `\~`, `\<` and `\\`. Inline code,
+block prefixes such as `#` and `-`, and fenced code blocks stay text with their
+markers visible. Unedited lines save byte for byte, with the file's CRLF or LF
+endings and final-newline state. An edited line with a style saves as markup; the
+writer escapes literal markers and backticks, and keeps an italic edge space
+outside its marker. Typing, Enter, Backspace and paste are never refused. A style
+action (bold, italic, underline, Tab, or the popover) is refused when a line it
+touches would not read back, such as italic on text whose markers do not pair up,
+or a style inside a fenced block: the document is restored and `StyleNotice()`
+returns the reason until the next key. Typed text inside a fenced block saves as
+visible text without markers. A plain-text file loads
+each line as one unstyled span with escape bytes kept literal, and saves with its
+CRLF or LF endings and final-newline state. A mixed file saves every line in the
+first-seen style. C0 controls and DEL show as `control_glyph` (`▯`, one cell); a
+tab advances to the next `file_types.tab_stop` column (default 8) in text files.
+On a Markdown file the formatting popover lists B, I, U, S and the Hamburger
+action. The box key, colour picker, Frame and Link stay hidden, and the box key
+returns `Ignored`. Bold, italic, underline and Tab with a selection style the
+selection; with no selection they set the typing style, as in ansi files. On a plain
+file the File menu shows only the Hamburger action, and the style keys return
+`Ignored`. Save As to a plain file writes no styles; Save As to Markdown writes
+markup for styled lines.
 
 View mode: `ViewMode` (or `NewRichTextView`) makes the editor read-only. Movement,
 selection, mouse selection and copy (`Ctrl+C`/`Ctrl+Insert`) work; typing, `Ctrl+B/I/U`,
@@ -472,9 +530,14 @@ and equal-size boxes are resolved by top, left, bottom, then right position.
 Interior text is unrestricted and side text outside the rectangle stays outside
 the selection. On plain text, box interiors, or broken perimeters it selects the
 word under the cursor as before; on whitespace it opens the popover at the
-cursor without selecting text. The clipboard is internal and keeps
-styled spans: `Ctrl+C`/`Ctrl+Insert` copy the selection or word, `Ctrl+X`/
-`Shift+Delete` cut, `Ctrl+V`/`Shift+Insert` paste. `Ctrl+Z`/`Ctrl+Y` undo;
+cursor without selecting text. The clipboard keeps styled spans internally:
+`Ctrl+C`/`Ctrl+Insert` copy the selection or word, `Ctrl+X`/`Shift+Delete` cut,
+`Ctrl+V`/`Shift+Insert` paste. `SetClipboard(mode, backend)` selects the route:
+`terminal` (the zero value) writes OSC 52 through `SetClipboardWriter`, which
+`Pane` binds; `system` uses only the system helper; `both` does both. In
+`system` and `both`, paste reads the system clipboard unless it is empty, fails
+or equals the last copy, and then pastes the internal clip. A nil backend keeps
+paste on the internal clip. `Ctrl+Z`/`Ctrl+Y` undo;
 `Ctrl+R`, `Ctrl+Shift+Y`, `Ctrl+Shift+Z` redo (100 steps; a typing run up to a
 word boundary, a style change, a cut or a paste is one step). Double-click
 selects a word and triple-click a line. `Ctrl+I` arrives only from terminals
@@ -866,7 +929,7 @@ box (the taia.legacy look)          simple (full-width rule)
 
 - **Editing keys** are consumed: printable text, Backspace and Delete, the arrow keys with Home, End, and Ctrl+Left and Ctrl+Right, and Shift with any of them to extend a selection.
 - **Ctrl+U** deletes from the current visual segment start to the caret, or deletes only the selection. At a hard-line start it moves before the newline without deleting it; at the first start it is ignored. At a soft-wrap boundary it immediately clears the preceding segment. Before layout it uses hard lines; after layout it uses the latest width. Each deletion is one undo step and calls `OnChange`; navigation does neither.
-- **Clipboard keys**: Ctrl+A selects all. Ctrl+C copies, Ctrl+X cuts, and Ctrl+V pastes from the internal clipboard. Copy and cut also write to the host clipboard through the Pane hook (OSC 52). Ctrl+C is ignored when there is no selection. Hosts that handle Ctrl+C before the entry can use `HasSelection()` to route it to the entry when text is selected and otherwise retain their own action. Bracketed paste inserts as one undo step.
+- **Clipboard keys**: Ctrl+A selects all. Copy, cut and paste use the shared `rich_text_edit` bindings: Ctrl+C or Ctrl+Insert copies, Ctrl+X or Shift+Delete cuts, and Ctrl+V or Shift+Insert pastes from the internal clipboard. Copy and cut also write to the host clipboard through the Pane hook (OSC 52); the entry does not use the system clipboard helper. Copy and cut are ignored when there is no selection, and paste is ignored when the internal clipboard is empty, so the host can handle those keys. Hosts that handle Ctrl+C before the entry can use `HasSelection()` to route it to the entry when text is selected and otherwise retain their own action. Bracketed paste inserts as one undo step.
 - **Undo**: Ctrl+Z undoes, and Ctrl+Y or Ctrl+Shift+Z redoes. Consecutive typed characters form one undo step.
 - **Bold**: call `EnableBold()` to make Ctrl+B available to the entry. With a selection it toggles all selected non-newline graphemes together: a mixed selection becomes bold, and an all-bold selection becomes plain. Without a selection it toggles the style for later typing. Formatting and typing-style changes participate in undo/redo without calling `OnChange`; inserted text, newlines, paste, range replacement and accepted placeholders use the current typing style. SetValue clears stored formatting and typing style. Formatting changes never change copied or cut text.
 - **Host keys** are returned `Ignored`: Tab outside placeholder acceptance, Shift+Tab, Ctrl+D, Ctrl+O, Ctrl+S, Ctrl+G, Ctrl+F, Esc, and F-keys. Ctrl+D does not edit, submit, or quit the entry; a parent can handle it to move focus or exit. A Frame offers it to the focused child before its own bindings. Up, Down, PageUp and PageDown are ignored at the first or last row so the host can use them for history.

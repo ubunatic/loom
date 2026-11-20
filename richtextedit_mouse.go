@@ -25,6 +25,9 @@ func (e *RichTextEdit) consumeMouse(mouse MouseEvent) EventResult {
 		}
 		return result
 	}
+	if e.convert != nil {
+		return e.convertMouse(mouse)
+	}
 	if e.savePopup != nil {
 		result := e.savePopup.ConsumeMouse(mouse)
 		if !e.savePopup.Open {
@@ -86,9 +89,9 @@ func (e *RichTextEdit) consumeMouse(mouse MouseEvent) EventResult {
 			return e.popoverColorPicker.ConsumeMouse(childMouse)
 		}
 		if e.PopoverDefaults.MouseHoverFocus && mouse.Action == MouseHover {
-			for i, button := range e.popoverButtons {
+			for _, button := range e.popoverButtons {
 				if button.enabled && button.rect.Contains(mouse.X, mouse.Y) {
-					e.popoverFocus, e.popoverFocusSet = i, true
+					e.popoverFocus, e.popoverFocusSet = popoverActionIndex(button.action), true
 				}
 			}
 			for i, choice := range e.popoverBoxChoices {
@@ -117,9 +120,9 @@ func (e *RichTextEdit) consumeMouse(mouse MouseEvent) EventResult {
 					return Handled()
 				}
 			}
-			for i, button := range e.popoverButtons {
+			for _, button := range e.popoverButtons {
 				if button.enabled && button.rect.Contains(mouse.X, mouse.Y) {
-					e.popoverFocus, e.popoverFocusSet = i, true
+					e.popoverFocus, e.popoverFocusSet = popoverActionIndex(button.action), true
 					e.applyPopoverAction(button.action)
 					e.popoverRelease = true
 					break
@@ -241,7 +244,7 @@ func (e *RichTextEdit) ModalMouseBackdrop(mouse MouseEvent) bool {
 	if e == nil || mouse.Action != MousePress || mouse.Button != MouseLeft {
 		return false
 	}
-	if (e.helpPopup != nil && e.helpPopup.Open) || (e.savePopup != nil && e.savePopup.Open) ||
+	if (e.helpPopup != nil && e.helpPopup.Open) || (e.savePopup != nil && e.savePopup.Open) || e.convertOpen() ||
 		(e.ShowFileBar && e.fileBar != nil && e.fileBar.menu.Open) {
 		return false
 	}

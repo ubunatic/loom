@@ -118,7 +118,7 @@ func TestEditPTYDrawKeyAndBoxSubmenu(t *testing.T) {
 		t.Skip("PTY, media or subprocess integration test")
 	}
 
-	s, _ := startMouseEditPTY(t, "base\n")
+	s, _ := startMouseEditPTYAt(t, "doc.ansi", "base\n")
 	s.Send("\x04\x1b[C\x1b[B\x04")
 	s.WaitFor("─┐", 3*time.Second)
 	s.Send("\x1a")

@@ -37,7 +37,7 @@ func Test316EditPTYFocusDismissAndReopen(t *testing.T) {
 	}
 
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	s, _ := startEditPTY(t, "hello world\n")
+	s, _ := startEditPTYAt(t, "doc.ansi", "hello world\n")
 	s.Send("\x00")
 	s.WaitFor("🎨", 3*time.Second)
 	s.Send("\x00")

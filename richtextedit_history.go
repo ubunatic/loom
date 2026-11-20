@@ -39,12 +39,29 @@ func (e *RichTextEdit) restore(snap richSnapshot) {
 
 // mutate runs an edit and records one undo step when it changed the document.
 // Typing edits join the open typing run until a boundary character ends it.
+// Typing is never refused: the Markdown writer keeps the text readable.
 func (e *RichTextEdit) mutate(typing, boundary bool, edit func()) {
+	e.commit(typing, boundary, false, 0, 0, edit)
+}
+
+// mutateStyle is mutate for a style action on lines fromLine..toLine. In a
+// Markdown file the action is refused, with a notice, when a touched line would
+// not save and load with the same styles (issue 488 M2).
+func (e *RichTextEdit) mutateStyle(fromLine, toLine int, edit func()) {
+	e.commit(false, false, true, fromLine, toLine, edit)
+}
+
+func (e *RichTextEdit) commit(typing, boundary, style bool, fromLine, toLine int, edit func()) {
 	e.Document.normalize()
 	before := e.snapshot()
 	edit()
 	e.Document.normalize()
 	if reflect.DeepEqual(before.lines, e.Document.Lines) {
+		return
+	}
+	if style && e.markdownFile() && !markdownLinesReadBack(e.Document.Lines, fromLine, toLine) {
+		e.restore(before)
+		e.styleNotice = SpeccedDefaults.RichTextEdit.FileTypes.StyleRefusedNotice
 		return
 	}
 	e.revalidateBoxSelection()

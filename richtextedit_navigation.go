@@ -5,7 +5,6 @@ package loom
 
 import (
 	"strings"
-	"ubunatic.com/loom/measure"
 	"unicode"
 )
 
@@ -68,13 +67,14 @@ func (e *RichTextEdit) clampPosition(pos *RichPosition, lines []RichLine) {
 func richLineColumn(line RichLine, offset int) int {
 	col, consumed := 0, 0
 	for _, span := range line.Spans {
-		for _, cluster := range measure.Clusters(span.Text) {
+		for _, cluster := range richClusters(span.Text) {
 			clusterRunes := len([]rune(cluster))
 			if consumed+clusterRunes > offset {
 				return col
 			}
 			consumed += clusterRunes
-			col += measure.StringWidth(cluster)
+			_, width := richClusterDisplay(cluster, col)
+			col += width
 		}
 	}
 	return col

@@ -13,7 +13,13 @@ import (
 
 func startMouseEditPTY(t *testing.T, content string) (*ptytest.Session, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "doc.txt")
+	return startMouseEditPTYAt(t, "doc.txt", content)
+}
+
+// startMouseEditPTYAt is startMouseEditPTY for a file with the given base name.
+func startMouseEditPTYAt(t *testing.T, name, content string) (*ptytest.Session, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}

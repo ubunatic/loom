@@ -194,6 +194,9 @@ type EditorDefaults struct {
 	Theme                        string            `yaml:"theme"`
 	MouseGrab                    bool              `yaml:"mousegrab"`
 	AltScreen                    bool              `yaml:"altscreen"`
+	Clipboard                    string            `yaml:"clipboard"`
+	ClipboardTimeout             time.Duration     `yaml:"clipboard_timeout"`
+	ClipboardMaxBytes            int               `yaml:"clipboard_max_bytes"`
 	HotkeySaveKey                string            `yaml:"hotkey_save_key"`
 	HotkeyFilesKey               string            `yaml:"hotkey_files_key"`
 	HotkeyFilesSecondaryBinding  string            `yaml:"hotkey_files_secondary_binding"`
@@ -229,27 +232,39 @@ type EditorStatusIcons struct {
 
 // RichTextEditDefaults defines selection and popover presentation defaults.
 type RichTextEditDefaults struct {
-	Bindings          map[string][]string `yaml:"bindings"`
-	UndoLimit         int                 `yaml:"undo_limit"`
-	MultiClickWindow  time.Duration       `yaml:"multi_click_window"`
-	ShowCursor        bool                `yaml:"show_cursor"`
-	ShowPopover       bool                `yaml:"show_popover"`
-	HelpTitle         string              `yaml:"help_title"`
-	HelpMaxWidth      int                 `yaml:"help_max_width"`
-	HelpMaxHeight     int                 `yaml:"help_max_height"`
-	HelpPageStep      int                 `yaml:"help_page_step"`
-	HelpFooter        string              `yaml:"help_footer"`
-	SaveTitle         string              `yaml:"save_title"`
-	FileMode          uint32              `yaml:"file_mode"`
-	FinalNewline      bool                `yaml:"final_newline"`
-	CreateMissingFile bool                `yaml:"create_missing_file"`
-	ViewLabel         string              `yaml:"view_label"`
-	EditLabel         string              `yaml:"edit_label"`
-	UntitledName      string              `yaml:"untitled_name"`
-	BoxHint           string              `yaml:"box_hint"`
-	StatusSeparator   string              `yaml:"status_separator"`
-	StatusTruncation  string              `yaml:"status_truncation"`
-	PopoverMinWidth   int                 `yaml:"popover_min_width"`
+	Bindings               map[string][]string `yaml:"bindings"`
+	UndoLimit              int                 `yaml:"undo_limit"`
+	MultiClickWindow       time.Duration       `yaml:"multi_click_window"`
+	ShowCursor             bool                `yaml:"show_cursor"`
+	ShowPopover            bool                `yaml:"show_popover"`
+	HelpTitle              string              `yaml:"help_title"`
+	HelpMaxWidth           int                 `yaml:"help_max_width"`
+	HelpMaxHeight          int                 `yaml:"help_max_height"`
+	HelpPageStep           int                 `yaml:"help_page_step"`
+	HelpFooter             string              `yaml:"help_footer"`
+	SaveTitle              string              `yaml:"save_title"`
+	ConvertTitle           string              `yaml:"convert_title"`
+	ConvertBody            string              `yaml:"convert_body"`
+	ConvertMarkdownOmitted string              `yaml:"convert_markdown_omitted"`
+	ConvertKeepMarkdown    string              `yaml:"convert_keep_markdown"`
+	ConvertKeepANSI        string              `yaml:"convert_keep_ansi"`
+	ConvertKeepTUI         string              `yaml:"convert_keep_tui"`
+	ConvertClear           string              `yaml:"convert_clear"`
+	ConvertOverwriteTitle  string              `yaml:"convert_overwrite_title"`
+	ConvertOverwriteBody   string              `yaml:"convert_overwrite_body"`
+	ConvertOverwriteButton string              `yaml:"convert_overwrite_button"`
+	FileMode               uint32              `yaml:"file_mode"`
+	FinalNewline           bool                `yaml:"final_newline"`
+	CreateMissingFile      bool                `yaml:"create_missing_file"`
+	FileTypes              FileTypesDefaults   `yaml:"file_types"`
+	ViewLabel              string              `yaml:"view_label"`
+	EditLabel              string              `yaml:"edit_label"`
+	UntitledName           string              `yaml:"untitled_name"`
+	UntitledFileName       string              `yaml:"untitled_file_name"`
+	BoxHint                string              `yaml:"box_hint"`
+	StatusSeparator        string              `yaml:"status_separator"`
+	StatusTruncation       string              `yaml:"status_truncation"`
+	PopoverMinWidth        int                 `yaml:"popover_min_width"`
 
 	ActionClosesMenu          bool   `yaml:"action_closes_menu"`
 	MenuFocusKey              string `yaml:"menu_focus_key"`
@@ -424,10 +439,78 @@ func (d RichTextEditDefaults) Validate() error {
 	if d.SavePopupMaxWidth < 8 || d.SavePopupMaxHeight < 7 {
 		return fmt.Errorf("rich_text_edit save popup dimensions must fit a bordered picker")
 	}
+	for _, label := range []string{d.ConvertTitle, d.ConvertBody, d.ConvertMarkdownOmitted, d.ConvertKeepMarkdown, d.ConvertKeepANSI, d.ConvertKeepTUI, d.ConvertClear, d.ConvertOverwriteTitle, d.ConvertOverwriteBody, d.ConvertOverwriteButton, d.UntitledFileName} {
+		if label == "" {
+			return fmt.Errorf("rich_text_edit save prompt labels and untitled_file_name must not be empty")
+		}
+	}
 	for _, label := range d.PopoverLabels {
 		if label == "" {
 			return fmt.Errorf("rich_text_edit.popover_labels must not contain empty labels")
 		}
+	}
+	return d.FileTypes.validate()
+}
+
+// FileTypesDefaults maps file names to the edit modes of rich_text_edit.
+// Extensions start with a dot; plain_names match a whole base name.
+type FileTypesDefaults struct {
+	Default      string   `yaml:"default"`
+	ANSI         []string `yaml:"ansi"`
+	TUI          []string `yaml:"tui"`
+	Markdown     []string `yaml:"markdown"`
+	Plain        []string `yaml:"plain"`
+	PlainNames   []string `yaml:"plain_names"`
+	ControlGlyph string   `yaml:"control_glyph"`
+	// TabStop is the column width between tab stops in text files.
+	TabStop int `yaml:"tab_stop"`
+	// StylingHelpTitle names the help section that lists colour, box and
+	// style keys; text files hide it.
+	StylingHelpTitle string `yaml:"styling_help_title"`
+	// MarkdownHelpHidden lists label prefixes of help rows that Markdown files hide.
+	MarkdownHelpHidden []string `yaml:"markdown_help_hidden"`
+	// StyleRefusedNotice is the status shown when a Markdown style action would not read back.
+	StyleRefusedNotice string `yaml:"style_refused_notice"`
+}
+
+func (t FileTypesDefaults) validate() error {
+	switch t.Default {
+	case "ansi", "tui", "markdown", "plain":
+	default:
+		return fmt.Errorf("rich_text_edit.file_types.default must be ansi, tui, markdown or plain")
+	}
+	if t.StylingHelpTitle == "" {
+		return fmt.Errorf("rich_text_edit.file_types.styling_help_title must not be empty")
+	}
+	if t.StyleRefusedNotice == "" {
+		return fmt.Errorf("rich_text_edit.file_types.style_refused_notice must not be empty")
+	}
+	for _, group := range []struct {
+		name string
+		exts []string
+	}{{"ansi", t.ANSI}, {"tui", t.TUI}, {"markdown", t.Markdown}, {"plain", t.Plain}} {
+		if len(group.exts) == 0 {
+			return fmt.Errorf("rich_text_edit.file_types.%s must list at least one extension", group.name)
+		}
+		for _, ext := range group.exts {
+			if len(ext) < 2 || !strings.HasPrefix(ext, ".") || strings.ContainsAny(ext, `/\`) {
+				return fmt.Errorf("rich_text_edit.file_types.%s has invalid extension %q", group.name, ext)
+			}
+		}
+	}
+	if len(t.PlainNames) == 0 {
+		return fmt.Errorf("rich_text_edit.file_types.plain_names must list at least one name")
+	}
+	for _, name := range t.PlainNames {
+		if name == "" || strings.ContainsAny(name, `/\`) {
+			return fmt.Errorf("rich_text_edit.file_types.plain_names has invalid name %q", name)
+		}
+	}
+	if t.TabStop < 1 || t.TabStop > 64 {
+		return fmt.Errorf("rich_text_edit.file_types.tab_stop must be between 1 and 64")
+	}
+	if t.ControlGlyph == "" {
+		return fmt.Errorf("rich_text_edit.file_types.control_glyph must not be empty")
 	}
 	return nil
 }
@@ -1036,11 +1119,31 @@ func (d SpinnerDefaults) Validate() error {
 	return nil
 }
 
+// Validate checks the clipboard settings. The mode names mirror the
+// ClipboardMode names of the loom package.
+func (d EditorDefaults) Validate() error {
+	switch d.Clipboard {
+	case "terminal", "system", "both":
+	default:
+		return fmt.Errorf("editor.clipboard %q must be terminal, system or both", d.Clipboard)
+	}
+	if d.ClipboardTimeout <= 0 {
+		return fmt.Errorf("editor.clipboard_timeout must be positive")
+	}
+	if d.ClipboardMaxBytes <= 0 {
+		return fmt.Errorf("editor.clipboard_max_bytes must be positive")
+	}
+	return nil
+}
+
 // SpeccedDefaults holds the loaded immutable defaults from spec/defaults.yaml.
 var SpeccedDefaults = func() LibDefaults {
 	var defs LibDefaults
 	if err := yaml.Unmarshal(defaultsYAML, &defs); err != nil {
 		panic(fmt.Sprintf("loom: parse spec/defaults.yaml: %v", err))
+	}
+	if err := defs.Editor.Validate(); err != nil {
+		panic(fmt.Sprintf("loom: spec/defaults.yaml: %v", err))
 	}
 	if err := defs.Pane.Validate(); err != nil {
 		panic(fmt.Sprintf("loom: spec/defaults.yaml: %v", err))

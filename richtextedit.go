@@ -26,6 +26,9 @@ type RichTextEdit struct {
 	// cursor. A highlight with Reveal set is kept in view while unfocused.
 	Highlights  []RichTextHighlight
 	ActiveStyle Style
+	// styleNotice explains the last refused style or edit in a Markdown file. It
+	// is cleared by the next key.
+	styleNotice string
 	ScrollX     int
 	ScrollY     int
 	ShowCursor  bool
@@ -75,6 +78,7 @@ type RichTextEdit struct {
 	lastRect                Rect
 	savePicker              *FilePicker
 	savePopup               *Popup
+	convert                 *richConvert
 	helpPopup               *Popup
 	helpSections            []HelpSection
 	fileBar                 *richTextEditFileBar
@@ -102,6 +106,10 @@ type RichTextEdit struct {
 	voidLine                int
 	voidColumn              int
 	clipboard               []RichLine
+	clipboardText           string
+	clipboardWrite          func(string)
+	clipboardMode           ClipboardMode
+	clipboardBackend        ClipboardBackend
 	undoStack               []richSnapshot
 	redoStack               []richSnapshot
 	typingRun               bool
@@ -113,6 +121,14 @@ type RichTextEdit struct {
 	boxSelection            *richBoxSelection
 	boxStrokeFG             Color
 	boxStrokeFGSet          bool
+
+	// fileType and fileFormat describe the file the document was loaded from or
+	// last saved to; they set which styles and menu items are offered.
+	fileType   richFileType
+	fileFormat richFileFormat
+	// markdownSource holds the lines of the last loaded or saved Markdown file,
+	// so untouched lines save byte for byte. It is empty for other documents.
+	markdownSource []markdownSourceLine
 }
 
 // NewRichTextEdit creates a rich text view for doc. A nil document is treated
@@ -145,7 +161,7 @@ func (e *RichTextEdit) Focused() bool { return e.focused }
 // input. ModalMouseTarget exposes that state to hosts and containers. A toolbar
 // appearing during document drag selection acquires capture after the release.
 func (e *RichTextEdit) ModalOpen() bool {
-	return (e.helpPopup != nil && e.helpPopup.Open) || (e.savePopup != nil && e.savePopup.Open) ||
+	return (e.helpPopup != nil && e.helpPopup.Open) || (e.savePopup != nil && e.savePopup.Open) || e.convertOpen() ||
 		(e.ShowFileBar && e.fileBar != nil && e.fileBar.menu.Open) || (e.popoverOpen() && !e.dragSelecting)
 }
 

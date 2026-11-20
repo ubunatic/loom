@@ -236,6 +236,9 @@ editor:
   theme: "julia256"
   mousegrab: true
   altscreen: true
+  clipboard: "both"
+  clipboard_timeout: 500ms
+  clipboard_max_bytes: 1048576
   hotkey_files_key: "^O"
   hotkey_files_binding: "ctrl-o"
   hotkey_files_secondary_binding: "f2"
@@ -494,12 +497,46 @@ rich_text_edit:
   help_page_step: 5
   help_footer: "↑/↓ Scroll · Esc Close"
   save_title: "Save as"
+  # Save As prompt when the chosen type cannot keep the document's styles (issue 488 M3).
+  # A newline in convert_body starts a second line of the dialog; %s is the file name.
+  convert_title: "Save as another type"
+  convert_body: "Styles would be lost in %s.\nPick a type that keeps them, or clear the styles."
+  convert_markdown_omitted: "Markdown keeps only bold, italic, underline and strike."
+  convert_keep_markdown: "Keep Markdown"
+  convert_keep_ansi: "Keep ANSI"
+  convert_keep_tui: "Keep TUI"
+  convert_clear: "Clear styles and save"
+  # Asked before a keep option that changes the extension writes over an existing file.
+  convert_overwrite_title: "Overwrite file"
+  convert_overwrite_body: "%s already exists."
+  convert_overwrite_button: "Overwrite"
   file_mode: 0o644
   final_newline: true
   create_missing_file: true
+  # File types decide what loom edit may style and how it saves (issue 488).
+  # ansi and tui keep styling; markdown and plain save text without SGR.
+  # Matching is case-insensitive; names are matched on the file's base name.
+  file_types:
+    default: markdown
+    ansi: [".ansi", ".ans"]
+    tui: [".tui"]
+    markdown: [".md", ".markdown", ".txt"]
+    plain: [".go", ".py", ".sh", ".bash", ".fish", ".js", ".ts", ".json", ".yaml", ".yml", ".toml", ".ini", ".conf", ".xml", ".html", ".css", ".c", ".h", ".rs", ".zig", ".mod", ".sum"]
+    plain_names: ["Makefile", "Dockerfile"]
+    control_glyph: "▯"
+    # Columns between tab stops in text files: a tab advances to the next stop.
+    tab_stop: 8
+    # Help section that lists colour, box and style keys; text files hide it.
+    styling_help_title: "Formatting"
+    # Label prefixes of help rows a Markdown file hides: colour and drawing.
+    markdown_help_hidden: ["Color picker:", "While drawing:", "Frame and Link"]
+    # Status shown when a Markdown style would not save and load unchanged.
+    style_refused_notice: "Style refused: Markdown would not read back the same text"
   view_label: "View"
   edit_label: "Edit"
   untitled_name: "Untitled"
+  # Save As name for a document without a path: loom edit starts in ansi mode (issue 488 M3).
+  untitled_file_name: "untitled.ansi"
   box_hint: "[Box] Enter/Esc exits"
   status_separator: " · "
   status_truncation: "…"
@@ -591,18 +628,19 @@ rich_text_edit:
         - {keys: ["ctrl-v", "shift-insert"], label: "Paste"}
         - {keys: ["ctrl-z"], label: "Undo"}
         - {keys: ["ctrl-y", "ctrl-r", "ctrl-shift-z"], label: "Redo"}
-        - {keys: ["enter", "space", "left", "right", "down", "up", "home", "esc", "ctrl-space"], label: "Color picker: Up/Down rows keep column; Left/Right colors; Right from last FG swatch focuses Faint; Space toggles Faint or applies color; Enter toggles/applies and closes; other row keeps applied color; Esc closes; Ctrl+Space closes picker and bar; Tab moves focus"}
     - title: "Formatting"
       entries:
         - {keys: ["ctrl-b"], label: "Bold"}
         - {keys: ["tab", "ctrl-i"], label: "Italic (selected text)"}
         - {keys: ["ctrl-u"], label: "Underline"}
-        - {keys: ["ctrl-space"], label: "Formatting popover (opens focused at B; Up/Down enters auto-shown bar; either arrow closes a focused bar; closing clears selection; plain Left/Right collapse selection; b/B, i/I, u/U, s/S; f/F Frame; l/L Link disabled; Enter applies; ≡ Select all keeps its selection; Esc closes)"}
+        - {keys: ["ctrl-space"], label: "Formatting popover (opens focused at B; Up/Down enters auto-shown bar; either arrow closes a focused bar; closing clears selection; plain Left/Right collapse selection; b/B, i/I, u/U, s/S; Enter applies; ≡ Select all keeps its selection; Esc closes)"}
+        - {keys: ["ctrl-space"], label: "Frame and Link in the popover: f/F Frame; l/L Link disabled"}
+        - {keys: ["enter", "space", "left", "right", "down", "up", "home", "esc", "ctrl-space"], label: "Color picker: Up/Down rows keep column; Left/Right colors; Right from last FG swatch focuses Faint; Space toggles Faint or applies color; Enter toggles/applies and closes; other row keeps applied color; Esc closes; Ctrl+Space closes picker and bar; Tab moves focus"}
+        - {cap: "←↑↓→", label: "While drawing: draw connected lines; Enter or Esc finishes"}
     - title: "Modes and boxes"
       entries:
         - {keys: ["f7"], label: "Toggle View/Edit"}
         - {keys: ["ctrl-d"], label: "Box selection, or toggle box drawing"}
-        - {cap: "←↑↓→", label: "While drawing: draw connected lines; Enter or Esc finishes"}
     - title: "Save as dialog"
       entries:
         - {keys: ["tab", "shift-tab"], label: "Switch between search and filename"}

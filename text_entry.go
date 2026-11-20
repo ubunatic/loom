@@ -480,6 +480,28 @@ func (e *TextEntry) ConsumeKey(ke KeyEvent) EventResult {
 	if textEntryBound(name, e.newlineKeys) {
 		return e.insert("\n", false)
 	}
+	// Copy, cut and paste take their keys from the shared spec bindings.
+	if textEntryBound(name, SpeccedDefaults.RichTextEdit.Bindings["copy"]) {
+		if !e.hasSelection() {
+			return Ignored()
+		}
+		e.setClipboard(e.selectedText())
+		return Consumed()
+	}
+	if textEntryBound(name, SpeccedDefaults.RichTextEdit.Bindings["cut"]) {
+		if !e.hasSelection() {
+			return Ignored()
+		}
+		e.setClipboard(e.selectedText())
+		e.change(false, func() { e.deleteSelection() })
+		return Consumed()
+	}
+	if textEntryBound(name, SpeccedDefaults.RichTextEdit.Bindings["paste"]) {
+		if e.clipboard == "" {
+			return Ignored()
+		}
+		return e.insert(e.clipboard, false)
+	}
 	extend := strings.HasPrefix(name, "shift-") || strings.HasPrefix(name, "ctrl-shift-")
 	page := max(1, e.layoutHeight)
 	switch name {
@@ -529,24 +551,6 @@ func (e *TextEntry) ConsumeKey(ke KeyEvent) EventResult {
 		}
 		e.anchor, e.caret = 0, len(e.units)
 		return Consumed()
-	case "ctrl-c":
-		if !e.hasSelection() {
-			return Ignored()
-		}
-		e.setClipboard(e.selectedText())
-		return Consumed()
-	case "ctrl-x":
-		if !e.hasSelection() {
-			return Ignored()
-		}
-		e.setClipboard(e.selectedText())
-		e.change(false, func() { e.deleteSelection() })
-		return Consumed()
-	case "ctrl-v":
-		if e.clipboard == "" {
-			return Ignored()
-		}
-		return e.insert(e.clipboard, false)
 	case "ctrl-z":
 		return e.undoStep()
 	case "ctrl-y", "ctrl-shift-z":

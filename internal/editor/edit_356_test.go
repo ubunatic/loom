@@ -18,7 +18,7 @@ func Test356EditPTYPlainArrowCollapsesUnfocusedPopoverSelection(t *testing.T) {
 		{"right", "\x1b[C", "helloX world"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, _ := startEditPTY(t, "hello world\n")
+			s, _ := startEditPTYAt(t, "doc.ansi", "hello world\n")
 			s.Send("\x1b[1;2C\x1b[1;2C\x1b[1;2C\x1b[1;2C\x1b[1;2C")
 			s.WaitFor("🎨", 3*time.Second)
 			s.Send(tc.arrow)

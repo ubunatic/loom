@@ -1314,7 +1314,7 @@ func TestMarkupCommandConvertsBothWays(t *testing.T) {
 	if err := execute([]string{"markup", tui}, &ansi); err != nil {
 		t.Fatal(err)
 	}
-	if want := (loom.Style{Bold: true}).ANSI() + "b\x1b[0m\n"; ansi.String() != want {
+	if want := "\x1b[1mb\x1b[0m\n"; ansi.String() != want {
 		t.Fatalf("ansi = %q, want %q", ansi.String(), want)
 	}
 	ansiPath := filepath.Join(dir, "a.ansi")
@@ -1373,8 +1373,8 @@ func TestMarkupCommandConvertsBothWays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(outBytes) != (loom.Style{Bold: true}).ANSI()+"b\x1b[0m\n" {
-		t.Fatalf("markup --in-place back to ansi = %q, want %q", string(outBytes), (loom.Style{Bold: true}).ANSI()+"b\x1b[0m\n")
+	if string(outBytes) != "\x1b[1mb\x1b[0m\n" {
+		t.Fatalf("markup --in-place back to ansi = %q, want %q", string(outBytes), "\x1b[1mb\x1b[0m\n")
 	}
 
 	// Test mutually exclusive
