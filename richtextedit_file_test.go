@@ -612,8 +612,12 @@ func TestRichTextEditPathlessSaveEnterOnEmptyNameWritesPlaceholder(t *testing.T)
 	}
 	edit.savePicker.ConsumeKey(KeyEvent{Key: "tab"})
 	edit.savePicker.ConsumeKey(KeyEvent{Key: "enter"})
-	if edit.FilePath != "untitled.ansi" || edit.savePicker != nil {
-		t.Fatalf("Enter on empty name set path %q, picker %v; want untitled.ansi and no picker", edit.FilePath, edit.savePicker)
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(wd, "untitled.ansi"); edit.FilePath != want || edit.savePicker != nil {
+		t.Fatalf("Enter on empty name set path %q, picker %v; want %q and no picker", edit.FilePath, edit.savePicker, want)
 	}
 	if _, err := os.Stat("untitled.ansi"); err != nil {
 		t.Fatalf("Enter on empty name did not write untitled.ansi: %v", err)
