@@ -299,7 +299,10 @@ fix in issues/055, which replaced `ColorIndex(238)` with
 defaults. Edit the YAML and rebuild/install to change them; it is embedded at
 compile time. No additional runtime configuration file is required.
 
-- `editor`: theme, mouse capture, alternate screen, initial pane height and
+- `editor`: theme, mouse capture, alternate screen, clipboard route (`clipboard`:
+  `terminal`, `system` or `both`, default `both`; `editor.yaml` may set it, while
+  `clipboard_timeout` (500ms) and `clipboard_max_bytes` (1 MiB) are spec-only
+  limits for the system helper), initial pane height and
   width cap, resize behavior, file-bar/sidebar visibility, browser width rules,
   search overlay dimensions and initial mode, case sensitivity, status/hint
   visibility, chrome glyphs, text, dialog buttons, hotkeys and screenshot naming,
