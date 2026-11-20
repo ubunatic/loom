@@ -77,4 +77,5 @@ upkeep.
 | 487 | [487-pane-records-its-terminal-output-as-an-asciicast-v3-session.md](487-pane-records-its-terminal-output-as-an-asciicast-v3-session.md) | Pane records its terminal output as an asciicast v3 session | Open |
 | 488 | [488-loom-edit-treats-files-by-type-markdown-and-plain-text-keep-their-format-ansi-styling-only-in-ansi.md](488-loom-edit-treats-files-by-type-markdown-and-plain-text-keep-their-format-ansi-styling-only-in-ansi.md) | loom edit treats files by type: Markdown and plain text keep their format, ANSI styling only in .ansi | Open |
 | 489 | [489-loom-edit-selection-sets-the-primary-selection-middle-click-paste-where-available.md](489-loom-edit-selection-sets-the-primary-selection-middle-click-paste-where-available.md) | loom edit selection sets the primary selection (middle-click paste) where available | Draft |
+| 490 | [490-testrecordreplaystothelastframe-inline-flakes-under-full-suite-load-cols-99-vs-100.md](490-testrecordreplaystothelastframe-inline-flakes-under-full-suite-load-cols-99-vs-100.md) | TestRecordReplaysToTheLastFrame/inline flakes under full-suite load (cols 99 vs 100) | Open |
 <!-- harnez:end issues-active-index -->
