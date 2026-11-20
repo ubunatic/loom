@@ -111,3 +111,24 @@ in the loom config. Decision (host, decide mode):
 5. M2 (multi-type rich clip) stays canary-first and is **blocked on the owner installing
    `wl-clipboard`** (or `xclip`); record the probe result here when it runs. Owner check of M1
    in foot and inside a `loom session` tab (473 interplay).
+
+## M1 plan review (host, 2026-11-20): decisions 6-13
+6. Library zero value is `terminal` (no helper process for library users); `loom edit` applies
+   the spec default `both` from `editor.yaml`.
+7. Export `WidgetChildren{ChildWidgets() []Widget}` (additive API). Implement it on the
+   containers and `editView`, and use **one shared walk** for all three fixed-type-switch walkers
+   (`clipboard.go:24`, `widget.go:151`, `widget.go:179`) with `UnwrapWidget` at each level, so
+   the same gap does not stay open in invalidation and tickers. Existing walker tests stay green.
+8. TextEntry stays OSC-52-only in M1 (no mode, no helper read); it moves to the shared spec
+   copy/cut/paste bindings, 436 contract unchanged.
+9. Sanitiser: one unexported function shared by RichTextEdit paste and the helper read, written
+   so 464 can adopt it; note it in 464 is the host's job.
+10. Spec values: `clipboard_timeout: 500ms`, `clipboard_max_bytes: 1048576` (1 MiB) in the
+    `editor:` block; not user-configurable in `editor.yaml` for now.
+11. Helper argv canary: unverified until the owner installs `wl-clipboard`; the re-exec test
+    pins argv and stdin only.
+12. Model: the owner chose haiku:high for this sprint; it overrides the AGENTS.md `terra:med`
+    default for routing tickets (as in 488 Decision 11). The host reviews key-routing diffs
+    closely.
+13. The 473 OSC 52 gate was not found in code; the owner's in-session check decides whether
+    copy survives inside a `loom session` tab.
