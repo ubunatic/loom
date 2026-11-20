@@ -145,3 +145,33 @@ may block up to the 500 ms timeout; the hang stub's `time.Sleep` runs in the re-
 not as a test wait.
 Open: owner check (foot, and inside a `loom session` tab for 473). `system`/`both` and M2
 (multi-type canary) need `wl-clipboard` installed.
+
+## Handoff (2026-11-20, end of host session)
+State: M1 merged in PR 98 (`5274d31d`): RichTextEdit copy/cut write OSC 52; `clipboard:
+terminal|system|both` in `~/.config/loom/editor.yaml` (default `both`; library zero value
+`terminal`); helper backend `clipboard_system.go` (wl-copy/wl-paste, xclip, pbcopy/pbpaste;
+fixed argv, stdin, 500 ms timeout, 1 MiB cap, silent fallback); shared container walk via
+`WidgetChildren`; TextEntry copy/cut/paste from spec bindings (436 contract kept). Host
+`make test` green apart from sandbox-only baseline failures and flake 490.
+
+Resume point, in order:
+1. **Owner check of M1** (not yet run), in foot, file `.harnez/scratch/465-m1/copy.ansi`
+   (untracked scratch; recreate with any short `.ansi` file if gone): (a) select, ^C, paste in
+   another app; (b) ^X/^V inside loom edit keeps styles; (c) same as (a) inside a
+   `loom session` tab (decides the 473 question, Decision 13); (d) `clipboard: sometimes` in
+   `editor.yaml` is rejected with a clear error. Record results here; fixes become M1 fix-up
+   pre-work.
+2. **M2 (multi-type rich clip) is blocked** until the owner installs `wl-clipboard` (or
+   `xclip`); none is installed (Decision 5, 11). Then canary: does `wl-copy` offer several MIME
+   types in one clip? Also verify the helper argv and fork/WaitDelay behaviour live, and check
+   `system`/`both` paste end to end.
+3. Close 465 only after M2 is delivered or explicitly dropped by the owner; the close reason
+   cites the owner check.
+
+Environment notes for agents in a taia sandbox (see `.harnez/scratch/taia/inbox/`, untracked):
+background tasks lack taia's PATH, `TAIA_*`, `GIT_SSH_COMMAND` and a writable TMPDIR, and cannot
+read `~/.gitconfig`; the quota-1 wrapper's bwrap cannot run. Workers were started with a
+generated env file setting `TMPDIR`/`CLAUDE_CODE_TMPDIR` under the taia session dir,
+`PATH=<taia>/bin:$PATH`, `GIT_CONFIG_GLOBAL=/dev/null`, and `GIT_AUTHOR_*`/`GIT_COMMITTER_*` =
+`The Flash <flashcoder@noreply.codeberg.org>` (never a personal address). Tests ran from the
+host shell with `TMPDIR=<taia>/tmp` (a longer TMPDIR breaks session socket tests).
