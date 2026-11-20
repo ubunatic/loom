@@ -584,3 +584,19 @@ func TestRichTextEditMarkupFileSyntaxError(t *testing.T) {
 		t.Fatalf("err = %v, want MarkupError 2:11 naming %s", err, path)
 	}
 }
+
+func TestRichTextEditPathlessSaveProposesUntitledANSI(t *testing.T) {
+	edit := NewRichTextEdit(nil)
+	if edit.fileType != richFileANSI {
+		t.Fatalf("no-arg document type = %v, want ansi", edit.fileType)
+	}
+	if err := edit.Save(); err != nil {
+		t.Fatalf("Save without path: %v", err)
+	}
+	if edit.savePicker == nil {
+		t.Fatal("pathless save did not open the save picker")
+	}
+	if got := edit.savePicker.FileName(); got != "untitled.ansi" {
+		t.Fatalf("proposed name = %q, want untitled.ansi", got)
+	}
+}

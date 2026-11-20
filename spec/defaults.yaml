@@ -494,6 +494,19 @@ rich_text_edit:
   help_page_step: 5
   help_footer: "↑/↓ Scroll · Esc Close"
   save_title: "Save as"
+  # Save As prompt when the chosen type cannot keep the document's styles (issue 488 M3).
+  # A newline in convert_body starts a second line of the dialog; %s is the file name.
+  convert_title: "Save as another type"
+  convert_body: "Styles would be lost in %s.\nPick a type that keeps them, or clear the styles."
+  convert_markdown_omitted: "Markdown keeps only bold, italic, underline and strike."
+  convert_keep_markdown: "Keep Markdown"
+  convert_keep_ansi: "Keep ANSI"
+  convert_keep_tui: "Keep TUI"
+  convert_clear: "Clear styles and save"
+  # Asked before a keep option that changes the extension writes over an existing file.
+  convert_overwrite_title: "Overwrite file"
+  convert_overwrite_body: "%s already exists."
+  convert_overwrite_button: "Overwrite"
   file_mode: 0o644
   final_newline: true
   create_missing_file: true
@@ -519,6 +532,8 @@ rich_text_edit:
   view_label: "View"
   edit_label: "Edit"
   untitled_name: "Untitled"
+  # Save As name for a document without a path: loom edit starts in ansi mode (issue 488 M3).
+  untitled_file_name: "untitled.ansi"
   box_hint: "[Box] Enter/Esc exits"
   status_separator: " · "
   status_truncation: "…"

@@ -229,28 +229,39 @@ type EditorStatusIcons struct {
 
 // RichTextEditDefaults defines selection and popover presentation defaults.
 type RichTextEditDefaults struct {
-	Bindings          map[string][]string `yaml:"bindings"`
-	UndoLimit         int                 `yaml:"undo_limit"`
-	MultiClickWindow  time.Duration       `yaml:"multi_click_window"`
-	ShowCursor        bool                `yaml:"show_cursor"`
-	ShowPopover       bool                `yaml:"show_popover"`
-	HelpTitle         string              `yaml:"help_title"`
-	HelpMaxWidth      int                 `yaml:"help_max_width"`
-	HelpMaxHeight     int                 `yaml:"help_max_height"`
-	HelpPageStep      int                 `yaml:"help_page_step"`
-	HelpFooter        string              `yaml:"help_footer"`
-	SaveTitle         string              `yaml:"save_title"`
-	FileMode          uint32              `yaml:"file_mode"`
-	FinalNewline      bool                `yaml:"final_newline"`
-	CreateMissingFile bool                `yaml:"create_missing_file"`
-	FileTypes         FileTypesDefaults   `yaml:"file_types"`
-	ViewLabel         string              `yaml:"view_label"`
-	EditLabel         string              `yaml:"edit_label"`
-	UntitledName      string              `yaml:"untitled_name"`
-	BoxHint           string              `yaml:"box_hint"`
-	StatusSeparator   string              `yaml:"status_separator"`
-	StatusTruncation  string              `yaml:"status_truncation"`
-	PopoverMinWidth   int                 `yaml:"popover_min_width"`
+	Bindings               map[string][]string `yaml:"bindings"`
+	UndoLimit              int                 `yaml:"undo_limit"`
+	MultiClickWindow       time.Duration       `yaml:"multi_click_window"`
+	ShowCursor             bool                `yaml:"show_cursor"`
+	ShowPopover            bool                `yaml:"show_popover"`
+	HelpTitle              string              `yaml:"help_title"`
+	HelpMaxWidth           int                 `yaml:"help_max_width"`
+	HelpMaxHeight          int                 `yaml:"help_max_height"`
+	HelpPageStep           int                 `yaml:"help_page_step"`
+	HelpFooter             string              `yaml:"help_footer"`
+	SaveTitle              string              `yaml:"save_title"`
+	ConvertTitle           string              `yaml:"convert_title"`
+	ConvertBody            string              `yaml:"convert_body"`
+	ConvertMarkdownOmitted string              `yaml:"convert_markdown_omitted"`
+	ConvertKeepMarkdown    string              `yaml:"convert_keep_markdown"`
+	ConvertKeepANSI        string              `yaml:"convert_keep_ansi"`
+	ConvertKeepTUI         string              `yaml:"convert_keep_tui"`
+	ConvertClear           string              `yaml:"convert_clear"`
+	ConvertOverwriteTitle  string              `yaml:"convert_overwrite_title"`
+	ConvertOverwriteBody   string              `yaml:"convert_overwrite_body"`
+	ConvertOverwriteButton string              `yaml:"convert_overwrite_button"`
+	FileMode               uint32              `yaml:"file_mode"`
+	FinalNewline           bool                `yaml:"final_newline"`
+	CreateMissingFile      bool                `yaml:"create_missing_file"`
+	FileTypes              FileTypesDefaults   `yaml:"file_types"`
+	ViewLabel              string              `yaml:"view_label"`
+	EditLabel              string              `yaml:"edit_label"`
+	UntitledName           string              `yaml:"untitled_name"`
+	UntitledFileName       string              `yaml:"untitled_file_name"`
+	BoxHint                string              `yaml:"box_hint"`
+	StatusSeparator        string              `yaml:"status_separator"`
+	StatusTruncation       string              `yaml:"status_truncation"`
+	PopoverMinWidth        int                 `yaml:"popover_min_width"`
 
 	ActionClosesMenu          bool   `yaml:"action_closes_menu"`
 	MenuFocusKey              string `yaml:"menu_focus_key"`
@@ -424,6 +435,11 @@ func (d RichTextEditDefaults) Validate() error {
 	}
 	if d.SavePopupMaxWidth < 8 || d.SavePopupMaxHeight < 7 {
 		return fmt.Errorf("rich_text_edit save popup dimensions must fit a bordered picker")
+	}
+	for _, label := range []string{d.ConvertTitle, d.ConvertBody, d.ConvertMarkdownOmitted, d.ConvertKeepMarkdown, d.ConvertKeepANSI, d.ConvertKeepTUI, d.ConvertClear, d.ConvertOverwriteTitle, d.ConvertOverwriteBody, d.ConvertOverwriteButton, d.UntitledFileName} {
+		if label == "" {
+			return fmt.Errorf("rich_text_edit save prompt labels and untitled_file_name must not be empty")
+		}
 	}
 	for _, label := range d.PopoverLabels {
 		if label == "" {
