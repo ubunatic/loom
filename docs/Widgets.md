@@ -463,10 +463,14 @@ the subset: `**bold**`, `*italic*` (`***both***`), `~~strike~~`, `<ins>`/`<u>`
 underline, and a backslash escaping `\*`, `\~`, `\<` and `\\`. Inline code,
 block prefixes such as `#` and `-`, and fenced code blocks stay text with their
 markers visible. Unedited lines save byte for byte, with the file's CRLF or LF
-endings and final-newline state. An edited line with a style saves as markup. An
-edit that would not read back, such as italic on text whose markers do not pair
-up, or a style inside a fenced block, is refused: the document is restored and
-`StyleNotice()` returns the reason until the next key. A plain-text file loads
+endings and final-newline state. An edited line with a style saves as markup; the
+writer escapes literal markers and backticks, and keeps an italic edge space
+outside its marker. Typing, Enter, Backspace and paste are never refused. A style
+action (bold, italic, underline, Tab, or the popover) is refused when a line it
+touches would not read back, such as italic on text whose markers do not pair up,
+or a style inside a fenced block: the document is restored and `StyleNotice()`
+returns the reason until the next key. Typed text inside a fenced block saves as
+visible text without markers. A plain-text file loads
 each line as one unstyled span with escape bytes kept literal, and saves with its
 CRLF or LF endings and final-newline state. A mixed file saves every line in the
 first-seen style. C0 controls and DEL show as `control_glyph` (`▯`, one cell); a
@@ -474,7 +478,7 @@ tab advances to the next `file_types.tab_stop` column (default 8) in text files.
 On a Markdown file the formatting popover lists B, I, U, S and the Hamburger
 action. The box key, colour picker, Frame and Link stay hidden, and the box key
 returns `Ignored`. Bold, italic, underline and Tab with a selection style the
-selection, and a style with no selection is refused with a notice. On a plain
+selection; with no selection they set the typing style, as in ansi files. On a plain
 file the File menu shows only the Hamburger action, and the style keys return
 `Ignored`. Save As to a plain file writes no styles; Save As to Markdown writes
 markup for styled lines.
