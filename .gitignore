@@ -19,3 +19,6 @@ comments.txt
 # harnez issue-index lock files
 /issues/README.md.lock
 /issues/.reserve.lock
+
+# local agent scratch notes and test files
+/.harnez/scratch/
