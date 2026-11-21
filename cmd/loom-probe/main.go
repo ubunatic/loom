@@ -5,6 +5,7 @@
 // after representative emoji sequences. "loom-probe keys" reports kitty
 // keyboard protocol support and echoes the bytes each key sends. "loom-probe
 // mods" echoes keys together with the voxi-modifierd modifier state.
+// "loom-probe clipboard" checks the clipboard paths of issues 489 and 493.
 package main
 
 import (
@@ -36,6 +37,8 @@ const usage = `Usage:
   loom-probe                    measure emoji cursor advances
   loom-probe keys               report kitty support and echo key bytes
   loom-probe mouse              print raw mouse reports (drag out of the window)
+  loom-probe clipboard          check clipboard helpers, OSC 52 primary write and
+                                reads, and what a middle-click sends
   loom-probe mods [--path FILE] echo keys with the voxi modifier mask
                                 (default FILE ` + defaultModsPath + `)
 `
@@ -48,6 +51,8 @@ func main() {
 			probe = runKeys
 		case "mouse":
 			probe = runMouse
+		case "clipboard":
+			probe = runClipboard
 		case "mods":
 			fs := flag.NewFlagSet("mods", flag.ExitOnError)
 			fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }

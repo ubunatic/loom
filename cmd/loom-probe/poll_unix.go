@@ -94,3 +94,29 @@ func readChunk(fd int, timeout time.Duration) ([]byte, error) {
 		wait = int(keyGap.Milliseconds())
 	}
 }
+
+// readOSCReply reads one OSC reply (ESC ] ... BEL or ESC \) within timeout.
+func readOSCReply(fd int, timeout time.Duration) ([]byte, error) {
+	deadline := time.Now().Add(timeout)
+	var reply []byte
+	for len(reply) < 1<<20 {
+		chunk, err := readChunk(fd, time.Until(deadline))
+		reply = append(reply, chunk...)
+		if start := strings.Index(string(reply), "\x1b]"); start >= 0 {
+			rest := string(reply[start:])
+			if end := strings.IndexAny(rest, "\x07"); end >= 0 {
+				return []byte(rest[:end+1]), nil
+			}
+			if end := strings.Index(rest, "\x1b\\"); end >= 0 {
+				return []byte(rest[:end+2]), nil
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		if time.Until(deadline) <= 0 || len(chunk) == 0 {
+			return nil, fmt.Errorf("none within %s", timeout)
+		}
+	}
+	return nil, fmt.Errorf("reply over 1 MiB")
+}

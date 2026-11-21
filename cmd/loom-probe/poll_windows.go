@@ -17,3 +17,7 @@ func readCursorReport(_ int, _ time.Duration) (int, int, error) {
 func readChunk(_ int, _ time.Duration) ([]byte, error) {
 	return nil, fmt.Errorf("terminal input polling is unsupported on Windows")
 }
+
+func readOSCReply(_ int, _ time.Duration) ([]byte, error) {
+	return nil, fmt.Errorf("terminal input polling is unsupported on Windows")
+}
