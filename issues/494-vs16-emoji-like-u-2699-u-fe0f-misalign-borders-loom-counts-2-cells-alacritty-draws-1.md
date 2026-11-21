@@ -51,3 +51,11 @@ report here.
   Tests: width table for VS16 clusters per render path; a box with `⚙️` rows aligns in a ptytest
   VT configured for each width; `loom check-box` and `loom measure` agree with the chosen path.
 - Owner check: `loom edit Makefile` in alacritty, border aligned.
+
+## Owner note (2026-11-21)
+"In other terminals it may look different." Decision (host, decide mode): no static
+per-terminal width table as the main fix. The width of VS16 clusters is measured at runtime
+in the terminal at hand (CPR probe, cached per terminal and size class), and the static
+render paths stay only as the fallback when the probe gets no answer (pipes, timeouts,
+multiplexers). The canary covers alacritty, foot (both width methods), VTE and kitty to prove
+the probe gives the right answer in each.
