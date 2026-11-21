@@ -214,6 +214,12 @@ func (v *Viewport) ConsumeMouse(e MouseEvent) EventResult {
 	case MouseScrollDown:
 		v.ScrollY = min(maxY, v.ScrollY+1)
 		return Handled()
+	case MouseScrollLeft:
+		v.ScrollX = max(0, v.ScrollX-1)
+		return Handled()
+	case MouseScrollRight:
+		v.ScrollX = min(max(0, v.childW-v.content.W), v.ScrollX+1)
+		return Handled()
 	}
 	if v.Child == nil || e.X < 0 || e.Y < 0 || e.X >= v.content.W || e.Y >= v.lastRect.H {
 		return Ignored()

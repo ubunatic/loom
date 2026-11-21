@@ -600,9 +600,13 @@ func (t *Table) cellSelectionChanged() {
 }
 
 // ConsumeMouse selects a visible data row and, in cell-cursor mode, its column.
+// A sideways wheel report moves the cell cursor one column (issue 468).
 func (t *Table) ConsumeMouse(e MouseEvent) (quit EventResult) {
 	if t.cmd.handleHelpMouse(e) {
 		return Handled()
+	}
+	if e.Action == MouseScrollLeft || e.Action == MouseScrollRight {
+		return t.wheelColumn(e.Action)
 	}
 	if e.Action != MousePress || e.Button != MouseLeft || e.X < 0 || e.X >= t.lastRect.W || e.Y < 1 || e.Y > t.pageRows {
 		return Ignored()
@@ -620,6 +624,27 @@ func (t *Table) ConsumeMouse(e MouseEvent) (quit EventResult) {
 			}
 		}
 	}
+	t.cellSelectionChanged()
+	return Handled()
+}
+
+// wheelColumn moves the cell cursor one column for a sideways wheel report, as
+// the Left and Right arrows do (issue 468). Draw keeps the cursor column in view
+// and never scrolls past it, so the cursor is the only horizontal position a
+// wheel can change. Without CellCursor the table has no sideways scroll, and the
+// report is ignored.
+func (t *Table) wheelColumn(action MouseAction) EventResult {
+	if !t.CellCursor {
+		return Ignored()
+	}
+	next := t.cellCol - 1
+	if action == MouseScrollRight {
+		next = t.cellCol + 1
+	}
+	if next < 0 || next >= len(t.Columns) {
+		return Ignored()
+	}
+	t.cellCol = next
 	t.cellSelectionChanged()
 	return Handled()
 }

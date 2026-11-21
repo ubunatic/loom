@@ -301,6 +301,14 @@ func (v *View) ConsumeMouse(e MouseEvent) (quit EventResult) {
 			v.Scroll++
 			v.OffsetY = v.Scroll
 		}
+	case MouseScrollLeft:
+		if v.OffsetX > 0 {
+			v.OffsetX--
+		}
+	case MouseScrollRight:
+		if v.OffsetX < v.maxOffsetX() {
+			v.OffsetX++
+		}
 	case MousePress:
 		v.pan.end()
 		if e.Button == MouseLeft && maxScroll > 0 && scrollbarVisible(v.ScrollbarMode, true) && v.lastRect.W > 0 &&
@@ -343,7 +351,7 @@ func (v *View) ConsumeMouse(e MouseEvent) (quit EventResult) {
 			return Handled()
 		}
 	}
-	if e.Action == MouseScrollUp || e.Action == MouseScrollDown {
+	if isWheel(e.Action) {
 		return Handled()
 	}
 	return Ignored()
