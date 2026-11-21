@@ -1,6 +1,6 @@
 # 494 — VS16 emoji like U+2699 U+FE0F misalign borders: loom counts 2 cells, alacritty draws 1
 
-**Status**: Open
+**Status**: Closed — owner check passed in alacritty, foot, GNOME Terminal, Ptyxis (7b57106a)
 **Priority**: P2 (Medium)
 **Severity**: Moderate
 **Category**: Bug
