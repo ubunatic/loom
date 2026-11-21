@@ -3,7 +3,7 @@
   "title": "Loom runtime defaults specification",
   "type": "object",
   "additionalProperties": false,
-  "required": ["keycaps", "quit_keys", "escape_quits", "pane", "text_entry", "scrollbar", "mouse", "splash", "spinner", "graph", "progress_bar", "media", "clock", "paint_canvas", "search_bar", "color_picker", "rich_text_edit", "editor", "number_input", "toggle", "paginator", "tree", "split", "choice", "table", "tabs", "view", "menu", "key_help", "form", "settings", "key_conventions", "collector", "session"],
+  "required": ["keycaps", "quit_keys", "escape_quits", "pane", "text_entry", "scrollbar", "mouse", "monitor", "splash", "spinner", "graph", "progress_bar", "media", "clock", "paint_canvas", "search_bar", "color_picker", "rich_text_edit", "editor", "number_input", "toggle", "paginator", "tree", "split", "choice", "table", "tabs", "view", "menu", "key_help", "form", "settings", "key_conventions", "collector", "session"],
   "properties": {
     "collector": {
       "type": "object",
@@ -618,6 +618,15 @@
       "properties": {
         "double_click_interval": { "type": "string", "pattern": "^[0-9]+(ms|s)$" },
         "movement_tolerance": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "monitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["quit_window", "max_events"],
+      "properties": {
+        "quit_window": { "type": "string", "pattern": "^[0-9]+(ms|s)$" },
+        "max_events": { "type": "integer", "minimum": 1 }
       }
     },
     "splash": {
