@@ -151,11 +151,11 @@ func TestLoadEditorConfigPrimary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadEditorConfig(\"\"): %v", err)
 	}
-	if want, _ := loom.ParsePrimaryMode(loom.SpeccedDefaults.Editor.Primary); cfg.Primary != want || want != loom.PrimaryInternal {
-		t.Fatalf("Primary = %v, want spec default internal", cfg.Primary)
+	if want, _ := loom.ParsePrimaryMode(loom.SpeccedDefaults.Editor.Primary); cfg.Primary != want || want != loom.PrimaryBoth {
+		t.Fatalf("Primary = %v, want spec default both", cfg.Primary)
 	}
 	dir := t.TempDir()
-	for name, want := range map[string]loom.PrimaryMode{"off": loom.PrimaryOff, "internal": loom.PrimaryInternal} {
+	for name, want := range map[string]loom.PrimaryMode{"off": loom.PrimaryOff, "internal": loom.PrimaryInternal, "system": loom.PrimarySystem, "both": loom.PrimaryBoth} {
 		path := filepath.Join(dir, name+".yaml")
 		if err := os.WriteFile(path, []byte("primary: "+name+"\n"), 0600); err != nil {
 			t.Fatal(err)

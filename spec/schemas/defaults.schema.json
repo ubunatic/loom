@@ -112,7 +112,7 @@
         "mousegrab": { "type": "boolean" },
         "altscreen": { "type": "boolean" },
         "clipboard": { "type": "string", "enum": ["terminal", "system", "both"] },
-        "primary": { "type": "string", "enum": ["off", "internal"] },
+        "primary": { "type": "string", "enum": ["off", "internal", "system", "both"] },
         "clipboard_timeout": { "type": "string", "pattern": "^[0-9]+(ms|s)$" },
         "clipboard_max_bytes": { "type": "integer", "minimum": 1 },
         "hotkey_files_key": { "type": "string", "minLength": 1 },

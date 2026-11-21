@@ -9,7 +9,7 @@ import (
 
 // ConsumeMouse positions the cursor and supports click-drag selection.
 // It fires OnStateChange when the event changed the document state.
-// A middle-click without Shift inserts the kept primary selection (SetPrimary).
+// A middle-click inserts the kept primary selection (SetPrimary).
 func (e *RichTextEdit) ConsumeMouse(mouse MouseEvent) EventResult {
 	defer e.notifyStateChange()
 	defer e.capturePrimary()

@@ -4,6 +4,7 @@
 package loom
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -108,13 +109,11 @@ func TestRichTextEditKeyboardSelectionSetsPrimary(t *testing.T) {
 
 func TestRichTextEditMiddleClickIgnored(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		mode  PrimaryMode
-		shift bool
-		view  bool
+		name string
+		mode PrimaryMode
+		view bool
 	}{
 		{name: "off", mode: PrimaryOff},
-		{name: "shift is the terminal paste", mode: PrimaryInternal, shift: true},
 		{name: "view mode", mode: PrimaryInternal, view: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -123,11 +122,24 @@ func TestRichTextEditMiddleClickIgnored(t *testing.T) {
 			edit.ClearSelection()
 			edit.ViewMode = tc.view
 			edit.Draw(canvas, Rect{W: 30, H: 6})
-			middleClick(edit, 6, 1, tc.shift)
+			middleClick(edit, 6, 1, false)
 			if got := richLinesText(edit.Document.Lines); got != "hello world\nsecond" {
 				t.Fatalf("document = %q, want unchanged", got)
 			}
 		})
+	}
+}
+
+// TestRichTextEditShiftMiddleClickPastesWhenReported: GNOME Terminal reports
+// Shift+middle-click to the app instead of pasting, so it inserts as well.
+func TestRichTextEditShiftMiddleClickPastesWhenReported(t *testing.T) {
+	edit, canvas := newPrimaryEdit(t, PrimaryInternal)
+	dragSelect(edit, 6, 0, 11, 0)
+	edit.ClearSelection()
+	edit.Draw(canvas, Rect{W: 30, H: 6})
+	middleClick(edit, 6, 1, true)
+	if got := richLinesText(edit.Document.Lines); got != "hello world\nsecondworld" {
+		t.Fatalf("document = %q, want world pasted on a reported Shift+middle-click", got)
 	}
 }
 
@@ -139,13 +151,71 @@ func TestRichTextEditMiddleClickWithNothingKept(t *testing.T) {
 }
 
 func TestParsePrimaryMode(t *testing.T) {
-	for _, name := range []string{"off", "internal"} {
+	for _, name := range []string{"off", "internal", "system", "both"} {
 		mode, err := ParsePrimaryMode(name)
 		if err != nil || mode.String() != name {
 			t.Errorf("ParsePrimaryMode(%q) = %v, %v", name, mode, err)
 		}
 	}
-	if _, err := ParsePrimaryMode("system"); err == nil {
-		t.Error("ParsePrimaryMode(system) succeeded; system primary waits for the issue 489 canary")
+	if _, err := ParsePrimaryMode("sometimes"); err == nil {
+		t.Error("ParsePrimaryMode(sometimes) succeeded")
+	}
+}
+
+// TestRichTextEditPrimarySystemWritesEndedSelections covers the system layer
+// of issue 489: each ended selection goes to the primary writer once; a
+// drag in progress, a repeated event and a too-large text write nothing.
+func TestRichTextEditPrimarySystemWritesEndedSelections(t *testing.T) {
+	for _, mode := range []PrimaryMode{PrimarySystem, PrimaryBoth} {
+		t.Run(mode.String(), func(t *testing.T) {
+			edit, canvas := newPrimaryEdit(t, mode)
+			var written []string
+			bindPrimaryTree(edit, func(text string) { written = append(written, text) })
+			edit.ConsumeMouse(MouseEvent{Action: MousePress, Button: MouseLeft, X: 6, Y: 0})
+			edit.ConsumeMouse(MouseEvent{Action: MouseDrag, Button: MouseLeft, X: 9, Y: 0})
+			if len(written) != 0 {
+				t.Fatalf("written during the drag = %q, want nothing", written)
+			}
+			edit.ConsumeMouse(MouseEvent{Action: MouseRelease, Button: MouseLeft, X: 11, Y: 0})
+			edit.ConsumeMouse(MouseEvent{Action: MouseHover, Button: MouseNone, X: 2, Y: 1})
+			if len(written) != 1 || written[0] != "world" {
+				t.Fatalf("written = %q, want one write of world", written)
+			}
+			// A keyboard selection starts at the caret (end of world).
+			edit.ConsumeKey(KeyEvent{Key: "shift-left"})
+			if len(written) != 2 || written[1] != "d" {
+				t.Fatalf("written after Shift+Left = %q, want d added", written)
+			}
+			edit.ClearSelection()
+			edit.Draw(canvas, Rect{W: 30, H: 6})
+			middleClick(edit, 6, 1, false)
+			want := "hello world\nsecond"
+			if mode == PrimaryBoth {
+				want = "hello world\nsecondd"
+			}
+			if got := richLinesText(edit.Document.Lines); got != want {
+				t.Fatalf("after middle-click document = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestRichTextEditPrimaryWriteSkipsOversizedText(t *testing.T) {
+	big := strings.Repeat("x", SpeccedDefaults.Editor.ClipboardMaxBytes+1)
+	edit := NewRichTextEdit(&RichDocument{Lines: []RichLine{{Spans: []RichSpan{{Text: big}}}}})
+	edit.SetPrimary(PrimarySystem)
+	wrote := false
+	bindPrimaryTree(edit, func(string) { wrote = true })
+	edit.selectAll()
+	edit.capturePrimary()
+	if wrote {
+		t.Fatal("a selection over editor.clipboard_max_bytes was written to the primary selection")
+	}
+}
+
+func TestWriteOSC52SelectionTargetsPrimary(t *testing.T) {
+	var b strings.Builder
+	if err := writeOSC52Selection(&b, "p", "hi"); err != nil || b.String() != "\x1b]52;p;aGk=\x07" {
+		t.Fatalf("writeOSC52Selection = %q, %v", b.String(), err)
 	}
 }

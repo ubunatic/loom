@@ -541,10 +541,14 @@ gets the same multi-line sanitiser as bracketed paste, so CR, CRLF and NEL becom
 line breaks and control characters are dropped. A nil backend keeps
 paste on the internal clip. `SetPrimary(PrimaryInternal)` keeps the last ended
 selection (mouse release, double or triple click, a keyboard selection step) with
-its styles; a middle-click without Shift inserts it at the click as one undo step,
-dropping any current selection and closing the format popover. Shift+middle-click
-stays the terminal's own paste. The zero value `PrimaryOff` ignores middle-clicks;
-`loom edit` defaults to `internal` (`editor.primary`). `Ctrl+Z`/`Ctrl+Y` undo;
+its styles; a middle-click that reaches the editor, with or without Shift, inserts it
+at the click as one undo step, dropping any current selection and closing the format
+popover. A terminal that pastes on Shift+middle-click itself (alacritty) sends no press,
+so its paste arrives as a bracketed paste instead; GNOME Terminal reports the press. `PrimarySystem` instead writes each ended selection
+to the terminal's primary selection as OSC 52 `p` (Pane binds the writer; texts over
+`editor.clipboard_max_bytes` and repeats are skipped), so other apps and the terminal's own
+middle-click paste it (alacritty yes; GNOME Terminal has no OSC 52); `PrimaryBoth` does both. The zero value `PrimaryOff` does neither;
+`loom edit` defaults to `both` (`editor.primary`). `Ctrl+Z`/`Ctrl+Y` undo;
 `Ctrl+R`, `Ctrl+Shift+Y`, `Ctrl+Shift+Z` redo (100 steps; a typing run up to a
 word boundary, a style change, a cut or a paste is one step). Double-click
 selects a word and triple-click a line. `Ctrl+I` arrives only from terminals

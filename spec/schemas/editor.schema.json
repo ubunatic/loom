@@ -23,8 +23,8 @@
     },
     "primary": {
       "type": "string",
-      "enum": ["off", "internal"],
-      "description": "Middle-click paste: internal keeps the last selection and a middle-click inserts it; off ignores middle-clicks"
+      "enum": ["off", "internal", "system", "both"],
+      "description": "Middle-click paste: internal keeps the last selection and a middle-click inserts it; system writes each selection to the terminal's primary selection (OSC 52 p); both does both; off does neither"
     }
   }
 }

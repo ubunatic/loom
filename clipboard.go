@@ -10,9 +10,28 @@ import (
 
 // WriteOSC52 writes an OSC 52 clipboard request containing text to w.
 func WriteOSC52(w io.Writer, text string) error {
+	return writeOSC52Selection(w, "c", text)
+}
+
+// writeOSC52Selection writes an OSC 52 request for selection c (clipboard) or
+// p (primary).
+func writeOSC52Selection(w io.Writer, selection, text string) error {
 	encoded := base64.StdEncoding.EncodeToString([]byte(text))
-	_, err := io.WriteString(w, "\x1b]52;c;"+encoded+"\x07")
+	_, err := io.WriteString(w, "\x1b]52;"+selection+";"+encoded+"\x07")
 	return err
+}
+
+// primarySink receives text for the primary selection (issue 489).
+type primarySink interface{ setPrimaryWriter(func(string)) }
+
+// bindPrimaryTree gives every primary-aware widget under root the write
+// callback.
+func bindPrimaryTree(root Widget, write func(string)) {
+	walkWidgetTree(root, func(w Widget) {
+		if sink, ok := w.(primarySink); ok {
+			sink.setPrimaryWriter(write)
+		}
+	})
 }
 
 type clipboardAware interface{ SetClipboardWriter(func(string)) }

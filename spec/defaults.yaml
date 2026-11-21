@@ -245,7 +245,7 @@ editor:
   clipboard: "both"
   clipboard_timeout: 500ms
   clipboard_max_bytes: 1048576
-  primary: "internal"
+  primary: "both"
   hotkey_files_key: "^O"
   hotkey_files_binding: "ctrl-o"
   hotkey_files_secondary_binding: "f2"
