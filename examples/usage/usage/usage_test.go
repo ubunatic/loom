@@ -219,8 +219,11 @@ func TestUsagePTYColorCells(t *testing.T) {
 	session.WaitFor("Loom Usage", 3*time.Second)
 	session.WaitFor("Claude", 3*time.Second)
 	checkUsageColor(t, session)
-	if err := os.WriteFile("/tmp/loom-103-usage.ansi", session.Raw(), 0600); err != nil {
-		t.Fatalf("write ANSI snapshot: %v", err)
+	// LOOM_USAGE_SNAPSHOT=<path> keeps the raw frames for a review (issue 103).
+	if path := os.Getenv("LOOM_USAGE_SNAPSHOT"); path != "" {
+		if err := os.WriteFile(path, session.Raw(), 0600); err != nil {
+			t.Fatalf("write ANSI snapshot: %v", err)
+		}
 	}
 	session.Send("q")
 	if err := session.Wait(3 * time.Second); err != nil {

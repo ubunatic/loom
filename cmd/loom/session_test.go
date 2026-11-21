@@ -11,11 +11,12 @@ import (
 	"strings"
 	"testing"
 
+	"ubunatic.com/loom/internal/ptytest"
 	"ubunatic.com/loom/internal/session"
 )
 
 func TestSessionListCommandAndAlias(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	for _, args := range [][]string{{"list"}, {"ls"}} {
 		var output bytes.Buffer
 		command := sessionCommand()
@@ -31,7 +32,7 @@ func TestSessionListCommandAndAlias(t *testing.T) {
 }
 
 func TestSessionAttachUsesPersistentSessionFlagBeforeOrAfterSubcommand(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	for _, args := range [][]string{{"-s", "missing", "attach"}, {"attach", "--session", "missing"}, {"a", "-s", "missing"}} {
 		command := sessionCommand()
 		command.SetArgs(args)

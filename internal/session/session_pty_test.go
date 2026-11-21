@@ -182,7 +182,7 @@ func TestSessionPrefixDetachRestoresCookedTerminal(t *testing.T) {
 		t.Skip("PTY integration test")
 	}
 	bin := clitest.BuildLoomBinary(t)
-	dir := t.TempDir()
+	dir := ptytest.ShortTempDir(t)
 	t.Setenv("LOOM_SOCKET_DIR", dir)
 	t.Setenv("PATH", "/usr/bin:/bin")
 	name := "test-cooked"
@@ -289,7 +289,7 @@ func TestSessionSIGHUPAutomaticallyDetachesClient(t *testing.T) {
 		t.Skip("PTY integration test")
 	}
 	bin := clitest.BuildLoomBinary(t)
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	t.Setenv("PATH", "/usr/bin:/bin")
 	name := "test-hangup"
 	t.Cleanup(func() { _ = Kill(name) })
@@ -312,7 +312,7 @@ func TestSessionCLIDetachAndKill(t *testing.T) {
 		t.Skip("PTY integration test")
 	}
 	bin := clitest.BuildLoomBinary(t)
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	t.Setenv("PATH", "/usr/bin:/bin")
 	name := "test-control"
 	t.Cleanup(func() { _ = Kill(name) })
