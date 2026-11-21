@@ -102,6 +102,12 @@ mouse:
   double_click_interval: 400ms
   movement_tolerance: 1
 
+# loom monitor (issue 492). A second quit key within quit_window quits; the
+# event log keeps max_events lines and drops the oldest first.
+monitor:
+  quit_window: 1s
+  max_events: 1000
+
 splash:
   bracket_width: 24
   pill_gap: 2

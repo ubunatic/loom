@@ -1,7 +1,7 @@
 # 489 — loom edit selection sets the primary selection (middle-click paste) where available
 
-**Status**: Draft
-**Priority**: P3 (Low)
+**Status**: Open
+**Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Feature
 **Related**: 465, 473, 392, 194
@@ -38,3 +38,22 @@ a loop or no progress, clear the goal and write a failure report here.
 - M2: build on the mechanism the canary proves, sharing 465's clipboard backend and its
   `editor.yaml` setting if one exists by then.
 - Re-check live code first; 465 and 473 may have landed and changed the clipboard path.
+
+## Owner addendum (2026-11-21): own paste buffer fallback, behind a setting
+Owner: "when I select in loom edit, I want the paste buffer to be updated (if possible) OR we
+keep our own paste buffer so we can at least MMB paste our own loom selections. Toggle this
+feature behind a loom setting." Today middle-click pasting another app's selection into
+`loom edit` works (terminal paste, 465 owner check 2026-11-21).
+
+### Decisions (host, decide mode)
+1. Status Open, P2: the owner asked for it directly.
+2. Two layers: (a) set the system primary selection on selection end where a mechanism works
+   (canary M1 as above); (b) always keep loom's own primary buffer (last ended selection, with
+   styles) so a middle-click inside loom pastes it even when (a) is unavailable.
+3. Middle-click inside loom with mouse grab arrives as `MousePress` + `MouseMiddle`: insert
+   loom's own primary buffer at the click position, one undo step. When the terminal instead
+   delivers its own paste (no grab), the bracketed paste path (464) handles it.
+4. Setting in `~/.config/loom/editor.yaml` next to `clipboard:`, e.g.
+   `primary: off|internal|system|both` (default `internal`; `system`/`both` also set the
+   system primary). Name and values settle in M2 after the canary; unknown values are rejected
+   with a clear error like `clipboard:`.

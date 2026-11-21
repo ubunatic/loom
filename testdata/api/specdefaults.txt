@@ -340,6 +340,7 @@ type LibDefaults struct {
 	TextEntry      TextEntryDefaults    `yaml:"text_entry"`
 	Scrollbar      ScrollbarDefaults    `yaml:"scrollbar"`
 	Mouse          MouseDefaults        `yaml:"mouse"`
+	Monitor        MonitorDefaults      `yaml:"monitor"`
 	Splash         SplashDefaults       `yaml:"splash"`
 	Spinner        SpinnerDefaults      `yaml:"spinner"`
 	Graph          spec.GraphDefaults   `yaml:"graph"`
@@ -399,6 +400,12 @@ type MenuDefaults struct {
 
 func (d MenuDefaults) Validate() error
     Validate checks the configured defaults.
+
+type MonitorDefaults struct {
+	QuitWindow time.Duration `yaml:"quit_window"`
+	MaxEvents  int           `yaml:"max_events"`
+}
+    MonitorDefaults configures `loom monitor` (spec/defaults.yaml monitor).
 
 type MouseDefaults struct {
 	DoubleClickInterval time.Duration `yaml:"double_click_interval"`

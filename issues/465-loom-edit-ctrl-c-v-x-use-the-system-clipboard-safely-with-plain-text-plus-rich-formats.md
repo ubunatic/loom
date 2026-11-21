@@ -175,3 +175,10 @@ generated env file setting `TMPDIR`/`CLAUDE_CODE_TMPDIR` under the taia session 
 `PATH=<taia>/bin:$PATH`, `GIT_CONFIG_GLOBAL=/dev/null`, and `GIT_AUTHOR_*`/`GIT_COMMITTER_*` =
 `The Flash <flashcoder@noreply.codeberg.org>` (never a personal address). Tests ran from the
 host shell with `TMPDIR=<taia>/tmp` (a longer TMPDIR breaks session socket tests).
+
+## Owner check M1 (2026-11-21)
+In `loom edit` in foot: Ctrl+C copy then Ctrl+V paste into another app works; middle-click
+paste of another app's selection works (terminal paste); Ctrl+Shift+V paste from another app
+works (terminal bracketed paste). Not yet reported: Ctrl+X/Ctrl+V style round trip, `loom
+session` tab (Decision 13), rejected `clipboard: sometimes`. Owner follow-ups filed: Ctrl+V
+reading other apps' clipboard (493), middle-click of loom's own selection (489 addendum).
