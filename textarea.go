@@ -79,7 +79,9 @@ func (t *TextArea) Value() string {
 }
 
 // ConsumePaste inserts a multiline paste at the caret in one buffer update.
+// Control characters are dropped; CR, CRLF and NEL become line breaks.
 func (t *TextArea) ConsumePaste(event PasteEvent) EventResult {
+	event.Text = sanitizePasteMultiLine(event.Text)
 	before := t.Value()
 	byteOffset := t.caretByteOffset(t.row, t.col)
 	joined := before[:byteOffset] + event.Text + before[byteOffset:]
