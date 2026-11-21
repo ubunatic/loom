@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"ubunatic.com/loom/internal/ptytest"
 )
 
 func TestIPCMessageRoundTrip(t *testing.T) {
@@ -143,7 +145,7 @@ func TestIPCSocketDirectoryResolution(t *testing.T) {
 }
 
 func TestIPCSessionSocketPathValidatesNameAndLength(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	for _, name := range []string{"", "..", "../escape", "has space", "a/b", strings.Repeat("a", 65)} {
 		if _, err := sessionSocketPath(name); err == nil {
 			t.Errorf("sessionSocketPath(%q) succeeded", name)
@@ -159,7 +161,7 @@ func TestIPCSessionSocketPathValidatesNameAndLength(t *testing.T) {
 }
 
 func TestIPCListenerRejectsLiveSocket(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	listener, err := listenSessionSocket("live")
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +173,7 @@ func TestIPCListenerRejectsLiveSocket(t *testing.T) {
 }
 
 func TestIPCListenerRemovesStaleSocket(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	path, err := sessionSocketPath("stale")
 	if err != nil {
 		t.Fatal(err)
@@ -203,7 +205,7 @@ func TestIPCListenerRemovesStaleSocket(t *testing.T) {
 }
 
 func TestIPCListenerUsesPrivatePermissions(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", filepath.Join(t.TempDir(), "sockets"))
+	t.Setenv("LOOM_SOCKET_DIR", filepath.Join(ptytest.ShortTempDir(t), "sockets"))
 	listener, err := listenSessionSocket("private")
 	if err != nil {
 		t.Fatal(err)
@@ -235,7 +237,7 @@ func framedJSON(body string) []byte {
 }
 
 func TestIPCListenerCloseRemovesSocket(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	listener, err := listenSessionSocket("cleanup")
 	if err != nil {
 		t.Fatal(err)
@@ -250,7 +252,7 @@ func TestIPCListenerCloseRemovesSocket(t *testing.T) {
 }
 
 func TestIPCListenerCloseRemovesOnlyItsOwnSocket(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	listener1, err := listenSessionSocket("takeover")
 	if err != nil {
 		t.Fatal(err)

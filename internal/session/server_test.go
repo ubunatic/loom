@@ -109,7 +109,7 @@ func TestServerPrefixDDetachesWithoutStoppingChild(t *testing.T) {
 }
 
 func TestServerClientRelaysInputAndDetaches(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	listener, err := listenSessionSocket("client-test")
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +161,7 @@ func TestServerClientRelaysInputAndDetaches(t *testing.T) {
 }
 
 func TestServerLastTabExitCleansSocket(t *testing.T) {
-	dir := t.TempDir()
+	dir := ptytest.ShortTempDir(t)
 	t.Setenv("LOOM_SOCKET_DIR", dir)
 	t.Setenv("LOOM_SESSION_SERVER_NAME", "finished")
 	path := filepath.Join(dir, "session-finished.sock")
@@ -175,7 +175,7 @@ func TestServerLastTabExitCleansSocket(t *testing.T) {
 }
 
 func TestServeSessionIgnoresWaitAttachEnv(t *testing.T) {
-	dir := t.TempDir()
+	dir := ptytest.ShortTempDir(t)
 	t.Setenv("LOOM_SOCKET_DIR", dir)
 	t.Setenv("LOOM_SESSION_WAIT_ATTACH", "1")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second*ptytest.RaceFactor)
@@ -189,7 +189,7 @@ func TestServeSessionIgnoresWaitAttachEnv(t *testing.T) {
 }
 
 func TestServeSessionWaitForAttachHoldsChildUntilAttach(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
@@ -252,7 +252,7 @@ func TestServeSessionWaitForAttachHoldsChildUntilAttach(t *testing.T) {
 }
 
 func TestServerControlStatusListDetachAndKill(t *testing.T) {
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)

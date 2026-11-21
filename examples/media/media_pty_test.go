@@ -79,7 +79,8 @@ func TestMediaCommandModeArgumentAndFlag(t *testing.T) {
 
 func writeSolidPNG(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "red.png")
+	// A short directory keeps the path whole in the 120-column status row.
+	path := filepath.Join(ptytest.ShortTempDir(t), "red.png")
 	img := image.NewRGBA(image.Rect(0, 0, 16, 8))
 	for y := 0; y < 8; y++ {
 		for x := 0; x < 16; x++ {

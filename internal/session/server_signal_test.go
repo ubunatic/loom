@@ -21,7 +21,7 @@ func TestServeSessionChildCanHandleHangup(t *testing.T) {
 	if testing.Short() {
 		t.Skip("PTY integration test")
 	}
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	bin := clitest.BuildLoomBinary(t)
 	name := "child-hangup"
 	t.Cleanup(func() { _ = Kill(name) })
@@ -56,7 +56,7 @@ func TestServeSessionInteractiveShellClose(t *testing.T) {
 	if testing.Short() {
 		t.Skip("PTY integration test")
 	}
-	t.Setenv("LOOM_SOCKET_DIR", t.TempDir())
+	t.Setenv("LOOM_SOCKET_DIR", ptytest.ShortTempDir(t))
 	t.Setenv("SHELL", "/bin/sh")
 	t.Setenv("ENV", "") // No host interactive-shell startup scripts.
 	bin := clitest.BuildLoomBinary(t)
