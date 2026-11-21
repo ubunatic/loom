@@ -350,7 +350,7 @@ Before v0.2.15 widgets returned `bool`, where `true` meant quit; see
 - Explicit quit shortcuts (such as `F10` and `Ctrl-Q`) return `loom.QuitResult()`.
 - Confirming a widget (Enter or click on a Choice item, a Table row, a Confirm button) returns `loom.DoneResult()`, never Quit: an embedded widget must not end its host app. Standalone prompt runners in `driver.go` map Done to exit; hosts never mask a child's `Quit` (issues 212, 223). Cancel keys (Esc, Ctrl-C) may still quit a standalone prompt.
 - A host that draws its own rows (footer, status bar) passes children only the remaining rect; drawing a child over those rows leaks the child's styles, e.g. the selection colour after a theme switch (issue 220).
-- `Pane` enables bracketed paste for the run and restores the terminal mode on exit. Widgets that implement `PasteConsumer` receive one `PasteEvent` per paste; other widgets ignore it. `TextInput` replaces pasted line breaks with spaces, while `TextArea` preserves them.
+- `Pane` enables bracketed paste for the run and restores the terminal mode on exit. Widgets that implement `PasteConsumer` receive one `PasteEvent` per paste; other widgets ignore it. The text widgets that take paste sanitise it the same way: control characters, ESC included, are dropped, and CR, CRLF and NEL become line breaks. `TextInput` is single-line, so line breaks and tabs become spaces; `TextArea` and `TextEntry` keep line breaks, and `TextEntry` expands tabs to four spaces. `RichTextEdit` inserts a paste over the selection as one undo step, and ignores it in read-only (`ViewMode`) and box mode or while its help or save popup or convert prompt is open. Containers forward a paste to their focused child.
 - `TextInput.Mask` optionally replaces each displayed value rune with the configured rune (for example, `•`) and adjusts the caret to the mask's display width. A zero mask keeps normal text display. `Value()` continues to return the entered text to the host. `TextInput` and `TextArea` can copy via an optional `Keys` `KeyMap` binding named `copy`; `SetSelection(start, end)` selects a half-open rune range, and an empty selection copies the whole value. `Pane` sends the value through OSC 52.
 
 ## 8. Mouse Coordinate Invariants
@@ -536,7 +536,9 @@ cursor without selecting text. The clipboard keeps styled spans internally:
 `terminal` (the zero value) writes OSC 52 through `SetClipboardWriter`, which
 `Pane` binds; `system` uses only the system helper; `both` does both. In
 `system` and `both`, paste reads the system clipboard unless it is empty, fails
-or equals the last copy, and then pastes the internal clip. A nil backend keeps
+or equals the last copy, and then pastes the internal clip. System clipboard text
+gets the same multi-line sanitiser as bracketed paste, so CR, CRLF and NEL become
+line breaks and control characters are dropped. A nil backend keeps
 paste on the internal clip. `Ctrl+Z`/`Ctrl+Y` undo;
 `Ctrl+R`, `Ctrl+Shift+Y`, `Ctrl+Shift+Z` redo (100 steps; a typing run up to a
 word boundary, a style change, a cut or a paste is one step). Double-click
