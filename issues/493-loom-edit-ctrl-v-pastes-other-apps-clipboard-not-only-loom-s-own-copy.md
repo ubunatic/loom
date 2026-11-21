@@ -1,6 +1,6 @@
 # 493 — loom edit Ctrl+V pastes other apps' clipboard, not only loom's own copy
 
-**Status**: Open
+**Status**: Blocked — owner installs wl-clipboard, or a terminal answers OSC 52 reads
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Feature
