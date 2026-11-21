@@ -1,0 +1,53 @@
+# 494 — VS16 emoji like U+2699 U+FE0F misalign borders: loom counts 2 cells, alacritty draws 1
+
+**Status**: Open
+**Priority**: P2 (Medium)
+**Severity**: Moderate
+**Category**: Bug
+**Related**: 048, 109, 114, 115, 431, 483
+
+---
+
+## 1. Problem & Motivation
+Owner (2026-11-21): `loom edit Makefile` (this repo's Makefile) shows a misaligned right border
+in alacritty 0.17.0:
+
+```
+│.PHONY: ⚙️ 🤖  # ⚙️ = manual/once, 🤖 = managed                │
+```
+
+"there are two 'virtual' spaces behind the last │": the border sits two cells left of the other
+rows' borders. The line holds two `⚙️` (U+2699 + VS16 U+FE0F); `🤖` (U+1F916, emoji by default)
+is fine. Any loom box with a text-default base plus VS16 (⚙️ ❤️ ✔️ ☀️ ...) drifts the same way.
+
+## 2. Findings (host, 2026-11-21; unverified on the owner's screen)
+- loom's width is consistent: `loom measure` gives 47 columns for the line; in a ptytest VT,
+  `loom edit` writes the line plus 21 pad spaces into a 68-cell interior, so loom counts each
+  `⚙️` as 2.
+- Alacritty sizes cells per code point (wcwidth) and does not widen a cluster for VS16:
+  U+2699 = 1, U+FE0F = 0, so `⚙️` advances 1 cell. Two `⚙️` = the 2-cell shortfall the owner
+  sees. To verify in the canary.
+- `measure.DetectRenderPath` (`measure/spec.go:189-215`) maps alacritty (TERM=alacritty,
+  TERM_PROGRAM=alacritty) to `RenderPathStandard`, which uses `vs16_default_width: 2`
+  (`spec/emoji.yaml`); the VTE path pads instead (`vs16_vte_mode: pad-1`). So the standard
+  path's assumption is wrong for alacritty. foot (default `grapheme-width-method=wcswidth`)
+  likely behaves the same; kitty, ghostty and wezterm are expected to give 2.
+- The owner has `~/.config/alacritty/alacritty.toml`; alacritty has no setting for VS16 width
+  as far as known.
+
+## 3. Implementation & Verification Plan
+/goal `loom edit Makefile` and every loom box keep their right border aligned in the owner's
+alacritty and in terminals that draw VS16 emoji as 2 cells, without per-widget workarounds
+(fix the width layer); stop and report when the width cannot be detected reliably and needs an
+owner decision (setting vs probe); on a loop or no progress, clear the goal and write a failure
+report here.
+
+- M1 (canary): in alacritty, write `⚙️` and query the cursor position (CPR, `ESC[6n`) to read
+  the real advance; repeat in foot (default and `double-width`) and kitty/VTE if available;
+  record results here. Check whether 114's loomoji measure tool already does this.
+- M2: pick the fix the canary supports, in the measure/canvas layer: a startup CPR probe of a
+  VS16 cluster cached per terminal (preferred: follows the real terminal), or a per-code-point
+  render path for alacritty (pad-1 like VTE), or an override in `~/.config/loom/` (setting).
+  Tests: width table for VS16 clusters per render path; a box with `⚙️` rows aligns in a ptytest
+  VT configured for each width; `loom check-box` and `loom measure` agree with the chosen path.
+- Owner check: `loom edit Makefile` in alacritty, border aligned.
