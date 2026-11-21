@@ -2495,12 +2495,14 @@ type MouseAction int
     MouseAction classifies a mouse event.
 
 const (
-	MousePress      MouseAction = iota
-	MouseRelease                // button released
-	MouseHover                  // motion with no button held
-	MouseDrag                   // motion with button held
-	MouseScrollUp               // wheel up
-	MouseScrollDown             // wheel down
+	MousePress       MouseAction = iota
+	MouseRelease                 // button released
+	MouseHover                   // motion with no button held
+	MouseDrag                    // motion with button held
+	MouseScrollUp                // wheel up
+	MouseScrollDown              // wheel down
+	MouseScrollLeft              // horizontal wheel left (SGR 66, issue 468)
+	MouseScrollRight             // horizontal wheel right (SGR 67, issue 468)
 )
 type MouseButton int
     MouseButton identifies which button triggered the event.
@@ -4373,8 +4375,9 @@ func (t *Table) ConsumeKey(e KeyEvent) (quit EventResult)
     activates command mode; Tab completes commands when active.
 
 func (t *Table) ConsumeMouse(e MouseEvent) (quit EventResult)
-    ConsumeMouse selects a visible data row and, in cell-cursor mode, its
-    column.
+    ConsumeMouse selects a visible data row and, in cell-cursor mode,
+    its column. A sideways wheel report moves the cell cursor one column (issue
+    468).
 
 func (t *Table) ContentHeight() int
     ContentHeight estimates the required height: header + rows + prompt.
