@@ -1,6 +1,6 @@
 # 489 — loom edit selection sets the primary selection (middle-click paste) where available
 
-**Status**: Open
+**Status**: Closed — owner checks passed: loom buffer middle-click, OSC 52 p to other apps (c45e0ede, 5acd0e6e)
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Feature
