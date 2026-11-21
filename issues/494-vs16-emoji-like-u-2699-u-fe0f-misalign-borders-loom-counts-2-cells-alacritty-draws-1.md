@@ -63,3 +63,8 @@ the probe gives the right answer in each.
   Terminal (VTE), where loom takes `RenderPathVTE` (`vs16_vte_mode: pad-1`). So the VTE path is
   right; the defect is the standard path's VS16 width 2 for alacritty (and possibly others it
   lumps in: foot, kitty, ghostty, wezterm, to be probed).
+- Owner canary data (2026-11-21, second check): aligned in Ptyxis (VTE path) and foot 1.28
+  default config (standard path, VS16 = 2 is right there; the earlier wcswidth guess for foot
+  was wrong). So far only alacritty 0.17 draws VS16 clusters 1 cell wide. Narrowest fix if the
+  probe proves hard: an alacritty render path with VS16 padding (pad-1, like VTE) chosen from
+  TERM/TERM_PROGRAM=alacritty; the runtime probe stays preferred for terminals not yet seen.
