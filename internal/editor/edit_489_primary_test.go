@@ -19,7 +19,7 @@ func TestEditViewMiddleClickPastesSelection(t *testing.T) {
 	for _, tc := range []struct {
 		mode loom.PrimaryMode
 		want string
-	}{{loom.PrimaryInternal, "abc"}, {loom.PrimaryOff, ""}} {
+	}{{loom.PrimaryInternal, "abc"}, {loom.PrimaryBoth, "abc"}, {loom.PrimarySystem, ""}, {loom.PrimaryOff, ""}} {
 		t.Run(tc.mode.String(), func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "note.txt")
 			if err := os.WriteFile(path, []byte("abc\n\n"), 0600); err != nil {

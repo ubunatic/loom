@@ -3040,18 +3040,25 @@ const (
 	// PrimaryOff keeps no primary selection; a middle-click is ignored.
 	PrimaryOff PrimaryMode = iota
 	// PrimaryInternal keeps the last ended selection, with styles, in the
-	// editor; a middle-click without Shift inserts it at the click.
+	// editor; a middle-click that reaches the editor inserts it at the click.
 	PrimaryInternal
+	// PrimarySystem writes each ended selection to the terminal's primary
+	// selection (OSC 52 "p", bound by Pane), so other apps and the terminal's
+	// own middle-click paste it; a middle-click in the editor is ignored.
+	PrimarySystem
+	// PrimaryBoth keeps the selection like PrimaryInternal and writes it like
+	// PrimarySystem.
+	PrimaryBoth
 )
 func ParsePrimaryMode(name string) (PrimaryMode, error)
-    ParsePrimaryMode maps a configuration name (off or internal) to its
-    PrimaryMode.
+    ParsePrimaryMode maps a configuration name (off, internal, system or both)
+    to its PrimaryMode.
 
 func (m PrimaryMode) String() string
     String returns the configuration name of the mode.
 
 func (m *PrimaryMode) UnmarshalYAML(value *yaml.Node) error
-    UnmarshalYAML reads a primary mode name: off or internal.
+    UnmarshalYAML reads a primary mode name: off, internal, system or both.
 
 type ProgressBar struct {
 	// Options configures glyphs, brackets and width. Width zero uses the
@@ -3528,8 +3535,8 @@ func (e *RichTextEdit) ConsumeKey(key KeyEvent) EventResult
 
 func (e *RichTextEdit) ConsumeMouse(mouse MouseEvent) EventResult
     ConsumeMouse positions the cursor and supports click-drag selection.
-    It fires OnStateChange when the event changed the document state. A
-    middle-click without Shift inserts the kept primary selection (SetPrimary).
+    It fires OnStateChange when the event changed the document state.
+    A middle-click inserts the kept primary selection (SetPrimary).
 
 func (e *RichTextEdit) ConsumePaste(event PasteEvent) EventResult
     ConsumePaste inserts a bracketed paste at the caret, replacing the

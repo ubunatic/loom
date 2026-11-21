@@ -115,6 +115,8 @@ type RichTextEdit struct {
 	primaryFrom, primaryTo  RichPosition // range primary was copied from
 	primaryHeld             bool         // primary holds a selection
 	primaryStale            bool         // the document changed since primary was copied
+	primaryWrite            func(string) // OSC 52 "p" writer, bound by Pane
+	primaryWritten          string       // last text sent to primaryWrite
 	undoStack               []richSnapshot
 	redoStack               []richSnapshot
 	typingRun               bool

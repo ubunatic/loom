@@ -85,3 +85,32 @@ Run it in alacritty and foot (and any other terminal you use). It prints:
 4. A middle-click and a Shift+middle-click in its window, then q: whether the terminal sends a
    mouse report, a paste, or both. Both on one plain middle-click would double-insert with
    M2a, so record it here.
+
+## M1 canary result (owner, 2026-11-21, alacritty 0.17)
+`loom-probe clipboard`: no helpers on PATH; the OSC 52 `p` write reached alacritty's primary
+(Shift+middle-click pasted the 27-byte `loom-probe primary 15:11:30` marker); a plain
+middle-click under mouse grab sent only press/release, no paste, so M2a inserts once; OSC 52
+reads got no reply. M2a owner check: select, then middle-click elsewhere inserts (lgtm).
+
+## M2b delivered: system primary via OSC 52 p (host, 2026-11-21)
+Decided in decide mode on the canary: OSC 52 `p` is the proven path; helper `--primary`
+writes are left out (no helper installed, unproven, and a process per keyboard step).
+- `PrimarySystem` and `PrimaryBoth` added; `editor.primary` default now `both` (owner: update
+  the paste buffer if possible, else keep loom's own). Pane binds an OSC 52 `p` writer through
+  an unexported sink, like TextEntry's clipboard writer.
+- A write happens per ended selection whose text changed, skipped above
+  `editor.clipboard_max_bytes`; none during a drag or on hover.
+- Tests: system and both write once per ended selection and paste only in both; oversized
+  text is skipped; OSC 52 `p` bytes; loom edit with all four modes; config values.
+- Owner check: in alacritty `loom edit`, select a word, then middle-click into another app (or
+  Shift+middle-click in another terminal window): the word is pasted.
+
+## Canary, GNOME Terminal (owner, 2026-11-21)
+`loom-probe clipboard` in GNOME Terminal (VTE, TERM=xterm-256color): no helpers, no OSC 52
+read reply; plain and Shift+middle-click both arrive as mouse press/release (Shift set), no
+terminal paste. VTE has no OSC 52, so the `p` write is a no-op there. Ptyxis (VTE, same
+day): identical result.
+Decision (host): a middle press that reaches the editor means the terminal did not paste, so
+it inserts loom's buffer with or without Shift (the earlier Shift exception would have left
+GNOME Terminal with no Shift+middle-click at all). Alacritty pastes Shift+middle-click itself
+and sends no press, so nothing doubles.

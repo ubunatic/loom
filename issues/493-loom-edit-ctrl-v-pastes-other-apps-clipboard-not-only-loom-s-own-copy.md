@@ -1,6 +1,6 @@
 # 493 — loom edit Ctrl+V pastes other apps' clipboard, not only loom's own copy
 
-**Status**: Open
+**Status**: Blocked — owner installs wl-clipboard, or a terminal answers OSC 52 reads
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Feature
@@ -54,3 +54,15 @@ not answer reads; kitty asks first. If so, the helper (`wl-clipboard`) is the pa
 owner's setup, and the OSC 52 read is an opt-in for terminals configured to allow it.
 - Owner: run `loom-probe clipboard` in alacritty and foot and paste the "OSC 52 read" lines
   here; optionally install wl-clipboard and rerun.
+
+## M1 canary result (owner, 2026-11-21, alacritty 0.17)
+No reply to OSC 52 read queries for clipboard and primary; no helper on PATH. So in the owner's
+setup Ctrl+V cannot read another app's clipboard yet. Paths, in order of preference:
+1. Install `wl-clipboard` (owner action): the existing `clipboard: both` default (465) then
+   makes Ctrl+V paste another app's copy through `wl-paste`, with no new code. Recheck with
+   `loom-probe clipboard` ("helpers found: wl-copy, wl-paste") and Ctrl+V in `loom edit`.
+2. OSC 52 read: only for terminals that answer it (alacritty with
+   `terminal.osc52 = "CopyPaste"`, xterm with allowWindowOps). Not built until a terminal the
+   owner uses answers the probe (docs/Canary.md); the `paste_source` setting waits with it.
+GNOME Terminal and Ptyxis (VTE, same day): no reply either, no helper.
+Status: blocked on the owner's wl-clipboard install or a terminal that answers reads.

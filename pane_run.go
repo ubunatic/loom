@@ -113,6 +113,11 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 			_ = WriteOSC52(recordingSink{p}, text)
 		}
 	})
+	bindPrimaryTree(root, func(text string) {
+		if p.tty != nil {
+			_ = writeOSC52Selection(recordingSink{p}, "p", text)
+		}
+	})
 	p.tickerReset = make(chan struct{}, 1)
 	bindTickerControlTree(root, p.ResetTicker)
 	if requester, ok := UnwrapWidget(root).(PaneRequester); ok {

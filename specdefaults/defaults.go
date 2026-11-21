@@ -1142,9 +1142,9 @@ func (d EditorDefaults) Validate() error {
 		return fmt.Errorf("editor.clipboard_max_bytes must be positive")
 	}
 	switch d.Primary {
-	case "off", "internal":
+	case "off", "internal", "system", "both":
 	default:
-		return fmt.Errorf("editor.primary %q must be off or internal", d.Primary)
+		return fmt.Errorf("editor.primary %q must be off, internal, system or both", d.Primary)
 	}
 	return nil
 }
