@@ -68,3 +68,22 @@ the probe gives the right answer in each.
   was wrong). So far only alacritty 0.17 draws VS16 clusters 1 cell wide. Narrowest fix if the
   probe proves hard: an alacritty render path with VS16 padding (pad-1, like VTE) chosen from
   TERM/TERM_PROGRAM=alacritty; the runtime probe stays preferred for terminals not yet seen.
+
+## M2 delivered (host, 2026-11-21)
+7b57106a, decided in decide mode: the runtime probe plus the alacritty fallback, both in the
+measure layer, no per-widget change.
+- `Pane.run` calls `measure.DetectVS16RenderPath` right after the ZWJ probe: it writes `⚙️`,
+  reads `ESC[6n` (200 ms timeout) and erases the row. Advance 1 selects `RenderPathVTE` (pad the
+  second cell), advance 2 selects `RenderPathStandard`, anything else keeps the guess.
+- Precedence in `ActiveRenderPath`: `SetRenderPath`, explicit `LOOM_RENDER_PATH` (also skips the
+  probe), probe answer, then `DetectRenderPath`, which now maps TERM/TERM_PROGRAM=alacritty to
+  the VTE path (owner data above), for commands that run no pane (`loom eval`, pipes).
+- PTY test harnesses (`internal/ptytest`, the root package PTY helpers) pin `LOOM_RENDER_PATH`
+  to the detected path: no emulator answers the probe. `loom-probe` lists the gear's advance.
+- Tests: advance mapping, precedence, alacritty fallback (pad applied), probe on a real PTY for
+  1- and 2-cell replies, and a pane test where TERM=foot plus a 1-cell answer switches to the
+  VTE path. Host `make test`: only the known sandbox failures. Docs: EmojiWidth.md (Terminal VS16
+  Detection), Testing.md, an Upgrading.md "next" row (second startup cursor query).
+- Owner check: `loom edit Makefile` in alacritty, foot, GNOME Terminal and Ptyxis: the
+  `.PHONY: ⚙️ 🤖` row's right border lines up with the others; `loom-probe` shows
+  "VS16 gear: 1 columns" in alacritty and VTE, 2 in foot.
