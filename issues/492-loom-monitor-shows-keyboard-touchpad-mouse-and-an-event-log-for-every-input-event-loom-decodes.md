@@ -68,3 +68,25 @@ progress, clear the goal and write a failure report.
 
 - Owner check: run `loom monitor` in foot, type, use modifiers, click/drag each button, swipe
   vertically and sideways on the touchpad, paste, resize, quit with Ctrl+Q twice.
+
+## M1 review (host, 2026-11-21)
+Commits d3701e23 (model), ec979e27 (drawing), f3153b4d (command + PTY smoke test), b902decf
+(docs/CLI.md), host snapshot commit for `specdefaults.MonitorDefaults`.
+- Host `make test`: `internal/monitor` ok; failures only the known sandbox ones and 491.
+  `TestMonitorPTYLogsKeyAndQuitsOnSecondCtrlQ` passes (run on its own); `-race` on
+  internal/monitor ok.
+- Live run of the installed binary in a 100x30 PTY: keys, Ctrl+C (logged, no quit), SGR
+  press/drag/release, 66/67 as scroll-left/right with `x2` folding, Shift+right press, a paste
+  with ESC shown escaped, resize, double Ctrl+Q quit: all as decided. 80x24 render passes
+  check-box, measure and eval.
+- Accepted deviations: 4-column keycaps; docs in docs/CLI.md; Ctrl+Q then F10 also quits; the
+  wheel over the log scrolls and is logged; PgUp/PgDn/Home/End scroll the log; spec values
+  `monitor.quit_window` and `monitor.max_events`.
+
+### M1 fix-up Pre-Work
+1. Decision 2 gap: keys a terminal cannot report on their own (Caps Lock, and any bare
+   modifier keycap when no decoded modifier lights it) are drawn dim with the theme's dim role;
+   test the Caps Lock keycap style.
+2. Resize at 90x28 logs `resize 89x28`: the drawing area, not the terminal size. Log what the
+   number is, e.g. `resize 89x28 area` (or the terminal size if Pane exposes it without a new
+   API); test the line text.
