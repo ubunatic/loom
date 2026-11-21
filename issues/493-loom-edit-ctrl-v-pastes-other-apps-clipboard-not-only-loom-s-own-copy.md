@@ -42,3 +42,15 @@ progress, clear the goal and write a failure report here.
 - M2: implement the setting and the read path the canary proves, sharing 465's backend; tests
   for each setting value, the timeout, the size cap and the sanitiser; owner check.
 - Re-check live code first; 465 M2 may have changed the clipboard backend.
+
+## M1 canary prepared (host, 2026-11-21)
+`loom-probe clipboard` (5a3f58ae) checks both mechanisms: it lists the helpers on PATH
+(wl-paste, xclip, ...) and sends OSC 52 read queries for the clipboard and primary, reporting a
+reply with its length and a short preview, or "no reply" after 3 s. Host sandbox (TERM=alacritty
+in the owner's session): no helper installed, no reply to either query, so today Ctrl+V can only
+paste loom's own copy there. Expected from the terminals' docs, to confirm: alacritty answers
+reads only with `terminal.osc52 = "CopyPaste"` in alacritty.toml (default copy only); foot does
+not answer reads; kitty asks first. If so, the helper (`wl-clipboard`) is the path for the
+owner's setup, and the OSC 52 read is an opt-in for terminals configured to allow it.
+- Owner: run `loom-probe clipboard` in alacritty and foot and paste the "OSC 52 read" lines
+  here; optionally install wl-clipboard and rerun.
