@@ -59,3 +59,7 @@ in the terminal at hand (CPR probe, cached per terminal and size class), and the
 render paths stay only as the fallback when the probe gets no answer (pipes, timeouts,
 multiplexers). The canary covers alacritty, foot (both width methods), VTE and kitty to prove
 the probe gives the right answer in each.
+- Owner canary data (2026-11-21): the same `loom edit Makefile` line is aligned in GNOME
+  Terminal (VTE), where loom takes `RenderPathVTE` (`vs16_vte_mode: pad-1`). So the VTE path is
+  right; the defect is the standard path's VS16 width 2 for alacritty (and possibly others it
+  lumps in: foot, kitty, ghostty, wezterm, to be probed).
