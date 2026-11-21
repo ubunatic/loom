@@ -323,7 +323,7 @@ func TestResizeLogsChangesOnly(t *testing.T) {
 		t.Fatalf("unchanged size logged: %+v", m.log)
 	}
 	m.Resize(100, 30)
-	if got := lastEntry(t, m); got.Kind != "resize" || got.Text != "100x30" {
+	if got := lastEntry(t, m); got.Kind != "resize" || got.Text != "100x30 area" {
 		t.Fatalf("resize entry = %+v", got)
 	}
 	if m.counts.Resize != 1 {

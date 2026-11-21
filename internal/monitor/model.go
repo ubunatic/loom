@@ -187,7 +187,7 @@ func (m *Model) Resize(cols, rows int) {
 		return
 	}
 	m.counts.Resize++
-	m.append("resize", fmt.Sprintf("%dx%d", cols, rows), false)
+	m.append("resize", fmt.Sprintf("%dx%d area", cols, rows), false)
 }
 
 // LogWindow records the rows the log window shows and returns the index of its

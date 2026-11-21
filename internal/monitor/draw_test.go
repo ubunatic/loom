@@ -113,6 +113,46 @@ func TestResizeIsLoggedOnceAfterBaseline(t *testing.T) {
 	if got := root.model.counts.Resize; got != 1 {
 		t.Errorf("resize count = %d, want 1 (baseline is not logged)", got)
 	}
+	if got := lastEntry(t, root.model); got.Kind != "resize" || got.Text != "100x30 area" {
+		t.Errorf("resize entry = %+v, want the drawing area size", got)
+	}
+}
+
+func TestCapsLockAndBareModifiersDimWhenUnlit(t *testing.T) {
+	root, _ := newTestRoot(t)
+	c := render(root, 80, 24)
+	for _, label := range []string{"cap", "sft", "ctl", "alt"} {
+		x, y, ok := locate(c, label)
+		if !ok {
+			t.Fatalf("keycap %q not drawn", label)
+		}
+		if !c.Get(x, y).Style.Dim {
+			t.Errorf("unlit keycap %q is not dim", label)
+		}
+	}
+	x, y, ok := locate(c, "<")
+	if !ok {
+		t.Fatal("arrow keycap not drawn")
+	}
+	if c.Get(x, y).Style.Dim {
+		t.Errorf("unlit arrow keycap is dim; only keys a terminal cannot report on their own should be")
+	}
+
+	root.ConsumeKey(loom.KeyEvent{Key: "ctrl-shift-up"})
+	c = render(root, 80, 24)
+	for _, label := range []string{"sft", "ctl"} {
+		x, y, ok := locate(c, label)
+		if !ok {
+			t.Fatalf("keycap %q not drawn", label)
+		}
+		if c.Get(x, y).Style.Dim {
+			t.Errorf("lit modifier keycap %q is dim", label)
+		}
+	}
+	x, y, _ = locate(c, "cap")
+	if !c.Get(x, y).Style.Dim {
+		t.Errorf("Caps Lock keycap is not dim after a Ctrl+Shift press")
+	}
 }
 
 func TestKeyboardLightsCapAndModifiers(t *testing.T) {

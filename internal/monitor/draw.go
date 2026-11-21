@@ -192,7 +192,11 @@ func (r *Root) drawKeys(c *loom.Canvas, x, y int, ids []string) {
 			w = spaceCols
 		}
 		if id != "" {
-			st := keyStyle(t, r.keyLit(id))
+			lit := r.keyLit(id)
+			st := keyStyle(t, lit)
+			if !lit && silentKey(id) {
+				st.Dim = true
+			}
 			body := loom.Rect{X: x, Y: y, W: w - 1, H: 1}
 			c.Fill(body, loom.Cell{Text: " ", Style: st})
 			label := capLabel(id)
@@ -302,6 +306,16 @@ func keyStyle(t loom.ThemeColors, lit bool) loom.Style {
 		return loom.Style{FG: t.SelectedFG.Color(), BG: t.SelectedBG.Color()}
 	}
 	return loom.Style{FG: t.KeyCapFG.Color(), BG: t.KeyCapBG.Color()}
+}
+
+// silentKey reports whether a terminal cannot report the keycap on its own:
+// Caps Lock and the bare modifiers only show up as part of another key.
+func silentKey(id string) bool {
+	switch id {
+	case "caps", "shift", "ctrl", "alt":
+		return true
+	}
+	return false
 }
 
 func textStyle(t loom.ThemeColors) loom.Style {
