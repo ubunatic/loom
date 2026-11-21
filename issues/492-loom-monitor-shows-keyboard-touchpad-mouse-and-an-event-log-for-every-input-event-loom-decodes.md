@@ -90,3 +90,8 @@ Commits d3701e23 (model), ec979e27 (drawing), f3153b4d (command + PTY smoke test
 2. Resize at 90x28 logs `resize 89x28`: the drawing area, not the terminal size. Log what the
    number is, e.g. `resize 89x28 area` (or the terminal size if Pane exposes it without a new
    API); test the line text.
+
+## M1 fix-up delivered (host, 2026-11-21)
+0f4da33b: Caps Lock and unlit bare modifier keycaps draw with `Style.Dim` (no theme role for
+it); resize lines read `WxH area`. Host: `go test ./internal/monitor` ok, the monitor PTY test
+ok, `make install` done. Remaining: owner check (section 3).
