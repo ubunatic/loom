@@ -2495,12 +2495,14 @@ type MouseAction int
     MouseAction classifies a mouse event.
 
 const (
-	MousePress      MouseAction = iota
-	MouseRelease                // button released
-	MouseHover                  // motion with no button held
-	MouseDrag                   // motion with button held
-	MouseScrollUp               // wheel up
-	MouseScrollDown             // wheel down
+	MousePress       MouseAction = iota
+	MouseRelease                 // button released
+	MouseHover                   // motion with no button held
+	MouseDrag                    // motion with button held
+	MouseScrollUp                // wheel up
+	MouseScrollDown              // wheel down
+	MouseScrollLeft              // horizontal wheel left (SGR 66, issue 468)
+	MouseScrollRight             // horizontal wheel right (SGR 67, issue 468)
 )
 type MouseButton int
     MouseButton identifies which button triggered the event.
@@ -3506,6 +3508,12 @@ func (e *RichTextEdit) ConsumeMouse(mouse MouseEvent) EventResult
     ConsumeMouse positions the cursor and supports click-drag selection.
     It fires OnStateChange when the event changed the document state.
 
+func (e *RichTextEdit) ConsumePaste(event PasteEvent) EventResult
+    ConsumePaste inserts a bracketed paste at the caret, replacing the
+    selection, as one undo step. Control characters are dropped; CR, CRLF and
+    NEL become line breaks. A read-only view, box mode and open help, save or
+    convert overlays take no paste, as they take no typed text.
+
 func (e *RichTextEdit) CursorShape() CursorShape
     CursorShape reports the terminal cursor style required by the editor mode.
 
@@ -4367,8 +4375,9 @@ func (t *Table) ConsumeKey(e KeyEvent) (quit EventResult)
     activates command mode; Tab completes commands when active.
 
 func (t *Table) ConsumeMouse(e MouseEvent) (quit EventResult)
-    ConsumeMouse selects a visible data row and, in cell-cursor mode, its
-    column.
+    ConsumeMouse selects a visible data row and, in cell-cursor mode,
+    its column. A sideways wheel report moves the cell cursor one column (issue
+    468).
 
 func (t *Table) ContentHeight() int
     ContentHeight estimates the required height: header + rows + prompt.
@@ -4569,6 +4578,7 @@ func (t *TextArea) ConsumeKey(e KeyEvent) (consumed EventResult)
 
 func (t *TextArea) ConsumePaste(event PasteEvent) EventResult
     ConsumePaste inserts a multiline paste at the caret in one buffer update.
+    Control characters are dropped; CR, CRLF and NEL become line breaks.
 
 func (t *TextArea) ContentHeight() int
     ContentHeight reports the content line count clamped to MinHeight and
@@ -4669,7 +4679,8 @@ func (e *TextEntry) ConsumeMouse(me MouseEvent) EventResult
     the wheel. Coordinates are 0-based and relative to the widget.
 
 func (e *TextEntry) ConsumePaste(event PasteEvent) EventResult
-    ConsumePaste inserts pasted text at the caret as one undo step.
+    ConsumePaste inserts pasted text at the caret as one undo step. Control
+    characters are dropped; CR, CRLF and NEL become line breaks.
 
 func (e *TextEntry) Cursor() (row, col int)
     Cursor returns the caret cell relative to the widget's visible top-left
@@ -4888,7 +4899,8 @@ func (t *TextInput) ConsumeKey(e KeyEvent) (consumed EventResult)
     …) as its own.
 
 func (t *TextInput) ConsumePaste(event PasteEvent) EventResult
-    ConsumePaste inserts single-line paste text at the caret.
+    ConsumePaste inserts single-line paste text at the caret. Control characters
+    are dropped; line breaks and tabs become spaces.
 
 func (t *TextInput) Draw(c *Canvas, r Rect, focused bool)
     Draw renders the prompt, the value (or the dim placeholder when empty) into

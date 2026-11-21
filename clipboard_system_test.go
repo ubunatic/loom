@@ -89,22 +89,6 @@ func TestParseClipboardMode(t *testing.T) {
 	}
 }
 
-func TestSanitizeClipboardText(t *testing.T) {
-	cases := map[string]string{
-		"a\r\nb\rc":       "a\nb\nc",
-		"x\x1b[31my\x07z": "x[31myz",
-		"tab\there\n":     "tab\there\n",
-		"é\u009bz":        "éz",
-		"bad\xffbyte":     "bad�byte",
-		"\x7fdel":         "del",
-	}
-	for in, want := range cases {
-		if got := sanitizeClipboardText(in); got != want {
-			t.Fatalf("sanitizeClipboardText(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestDetectClipboardHelpers(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"pbcopy", "pbpaste", "wl-copy", "wl-paste", "xclip"} {

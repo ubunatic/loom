@@ -349,9 +349,10 @@ func (e *TextEntry) SetFocus(focused bool) {
 // setClipboardWriter receives copy and cut text; Pane binds it to OSC 52.
 func (e *TextEntry) setClipboardWriter(write func(string)) { e.writeClipboard = write }
 
-// ConsumePaste inserts pasted text at the caret as one undo step.
+// ConsumePaste inserts pasted text at the caret as one undo step. Control
+// characters are dropped; CR, CRLF and NEL become line breaks.
 func (e *TextEntry) ConsumePaste(event PasteEvent) EventResult {
-	return e.insert(event.Text, false)
+	return e.insert(sanitizePasteMultiLine(event.Text), false)
 }
 
 // Draw paints the prompt, the wrapped text or the placeholder into r. When

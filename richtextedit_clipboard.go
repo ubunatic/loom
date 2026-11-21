@@ -64,13 +64,36 @@ func (e *RichTextEdit) pasteClipboard() {
 	clip := e.clipboard
 	if e.clipboardMode != ClipboardTerminal && e.clipboardBackend != nil {
 		if text, err := e.clipboardBackend.Paste(); err == nil {
-			text = sanitizeClipboardText(text)
+			text = sanitizePasteMultiLine(text)
 			if text != "" && text != e.clipboardText {
 				clip = plainRichLines(text)
 			}
 		}
 	}
 	e.insertRich(clip)
+}
+
+// ConsumePaste inserts a bracketed paste at the caret, replacing the selection,
+// as one undo step. Control characters are dropped; CR, CRLF and NEL become line
+// breaks. A read-only view, box mode and open help, save or convert overlays
+// take no paste, as they take no typed text.
+func (e *RichTextEdit) ConsumePaste(event PasteEvent) EventResult {
+	defer e.notifyStateChange()
+	if e.ViewMode || e.BoxMode || e.helpPopup != nil || e.savePopup != nil || e.convert != nil {
+		return Ignored()
+	}
+	text := sanitizePasteMultiLine(event.Text)
+	if text == "" {
+		return Ignored()
+	}
+	e.typingRun = false
+	e.ensureDocument()
+	if !e.cursorInVoid {
+		e.clampPosition(&e.Cursor, e.documentLines())
+		e.Cursor = e.normalizePosition(e.Cursor, 0)
+	}
+	e.mutate(false, false, func() { e.insertText(text) })
+	return Handled()
 }
 
 // richLinesPlainText joins the text of lines with newlines and drops styles.

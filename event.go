@@ -93,12 +93,14 @@ func (e KeyEvent) Rune() rune {
 type MouseAction int
 
 const (
-	MousePress      MouseAction = iota
-	MouseRelease                // button released
-	MouseHover                  // motion with no button held
-	MouseDrag                   // motion with button held
-	MouseScrollUp               // wheel up
-	MouseScrollDown             // wheel down
+	MousePress       MouseAction = iota
+	MouseRelease                 // button released
+	MouseHover                   // motion with no button held
+	MouseDrag                    // motion with button held
+	MouseScrollUp                // wheel up
+	MouseScrollDown              // wheel down
+	MouseScrollLeft              // horizontal wheel left (SGR 66, issue 468)
+	MouseScrollRight             // horizontal wheel right (SGR 67, issue 468)
 )
 
 // MouseButton identifies which button triggered the event.
@@ -540,6 +542,10 @@ func DecodeMouse(b []byte) (MouseEvent, bool) {
 		return makeEvent(MouseScrollUp, MouseNone), true
 	case scroll && btn == 1:
 		return makeEvent(MouseScrollDown, MouseNone), true
+	case scroll && btn == 2:
+		return makeEvent(MouseScrollLeft, MouseNone), true
+	case scroll && btn == 3:
+		return makeEvent(MouseScrollRight, MouseNone), true
 	case motion:
 		if btn == 3 {
 			action = MouseHover

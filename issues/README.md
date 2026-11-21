@@ -77,4 +77,5 @@ upkeep.
 | 487 | [487-pane-records-its-terminal-output-as-an-asciicast-v3-session.md](487-pane-records-its-terminal-output-as-an-asciicast-v3-session.md) | Pane records its terminal output as an asciicast v3 session | Open |
 | 489 | [489-loom-edit-selection-sets-the-primary-selection-middle-click-paste-where-available.md](489-loom-edit-selection-sets-the-primary-selection-middle-click-paste-where-available.md) | loom edit selection sets the primary selection (middle-click paste) where available | Draft |
 | 490 | [490-testrecordreplaystothelastframe-inline-flakes-under-full-suite-load-cols-99-vs-100.md](490-testrecordreplaystothelastframe-inline-flakes-under-full-suite-load-cols-99-vs-100.md) | TestRecordReplaysToTheLastFrame/inline flakes under full-suite load (cols 99 vs 100) | Open |
+| 491 | [491-testsessionprefixdetachrestorescookedterminal-times-out-in-the-taia-sandbox.md](491-testsessionprefixdetachrestorescookedterminal-times-out-in-the-taia-sandbox.md) | TestSessionPrefixDetachRestoresCookedTerminal times out in the taia sandbox | Open |
 <!-- harnez:end issues-active-index -->

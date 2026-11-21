@@ -182,6 +182,7 @@ func (s *mouseState) render(w io.Writer, cols, rows int, now time.Time) {
 		fmt.Sprintf("wheel        up %d  down %d  last gap %d ms  min gap %d ms  burst %d (max %d)",
 			s.counts[loom.MouseScrollUp], s.counts[loom.MouseScrollDown],
 			s.wheelGap.Milliseconds(), s.wheelMinGap.Milliseconds(), s.wheelRun, s.wheelRunMax),
+		fmt.Sprintf("sideways     left %d  right %d", s.counts[loom.MouseScrollLeft], s.counts[loom.MouseScrollRight]),
 		"verdict      " + verdict,
 		"",
 		"gestures (last 3)",

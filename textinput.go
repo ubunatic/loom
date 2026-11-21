@@ -51,9 +51,10 @@ func NewTextInput(value string) *TextInput {
 // Value returns the current buffer as a string.
 func (t *TextInput) Value() string { return string(t.runes) }
 
-// ConsumePaste inserts single-line paste text at the caret.
+// ConsumePaste inserts single-line paste text at the caret. Control characters
+// are dropped; line breaks and tabs become spaces.
 func (t *TextInput) ConsumePaste(event PasteEvent) EventResult {
-	text := strings.NewReplacer("\r\n", " ", "\r", " ", "\n", " ").Replace(event.Text)
+	text := sanitizePasteSingleLine(event.Text)
 	if text != "" {
 		t.ConsumeKey(KeyEvent{Text: text})
 	}

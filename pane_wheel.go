@@ -15,7 +15,7 @@ type wheelBurst struct {
 
 // record adds one wheel report at now and returns how many times the report is
 // delivered to the widget. A gap of burst_gap_ms or more, or a change of
-// direction, starts a new burst.
+// action (direction or axis), starts a new burst.
 func (b *wheelBurst) record(now time.Time, action MouseAction, cfg PaneWheelDefaults) int {
 	gap := time.Duration(cfg.BurstGapMS) * time.Millisecond
 	if b.count == 0 || action != b.action || now.Sub(b.last) >= gap {
@@ -35,6 +35,15 @@ func wheelGain(count int, cfg PaneWheelDefaults) int {
 		return 1
 	}
 	return min(1+(count-cfg.RampAfter)/cfg.RampStep, cfg.MaxGain)
+}
+
+// isWheel reports whether action is a wheel report on either axis (issue 468).
+func isWheel(action MouseAction) bool {
+	switch action {
+	case MouseScrollUp, MouseScrollDown, MouseScrollLeft, MouseScrollRight:
+		return true
+	}
+	return false
 }
 
 // wheelRepeat returns how many times to deliver the wheel report of action

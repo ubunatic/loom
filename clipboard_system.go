@@ -66,24 +66,6 @@ var (
 	errClipboardTooLarge = errors.New("clipboard text exceeds the size limit")
 )
 
-// sanitizeClipboardText makes text from the system clipboard safe to insert.
-// CR and CRLF become LF, invalid UTF-8 becomes U+FFFD, and control characters
-// other than tab and newline (ESC included) are dropped.
-func sanitizeClipboardText(text string) string {
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	text = strings.ReplaceAll(text, "\r", "\n")
-	text = strings.ToValidUTF8(text, "�")
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r == '\n' || r == '\t':
-			return r
-		case r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0):
-			return -1
-		}
-		return r
-	}, text)
-}
-
 // clipboardHelper names one helper pair and the fixed arguments it takes.
 type clipboardHelper struct {
 	copyName, pasteName string
@@ -177,7 +159,7 @@ func (c *systemClipboard) Paste() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return sanitizeClipboardText(out.buf.String()), nil
+	return sanitizePasteMultiLine(out.buf.String()), nil
 }
 
 // run executes argv under the backend timeout. Stderr is discarded. The error
