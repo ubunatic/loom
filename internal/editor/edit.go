@@ -606,6 +606,24 @@ func (v *editView) ConsumeKey(key loom.KeyEvent) loom.EventResult {
 	return res
 }
 
+// ConsumePaste routes a paste the way keys are routed: an unsaved-changes dialog
+// swallows it, a modal editor overlay takes it, and otherwise only the editor
+// focus accepts it. The search panel and file browser take no paste yet.
+func (v *editView) ConsumePaste(event loom.PasteEvent) loom.EventResult {
+	if v.unsavedDialog != nil && v.unsavedDialog.Open {
+		return loom.Handled()
+	}
+	if !v.edit.ModalOpen() && v.focused != focusEditor {
+		return loom.Ignored()
+	}
+	res := v.edit.ConsumePaste(event)
+	if res.Consumed {
+		v.invalidateSearch()
+	}
+	v.syncSearch()
+	return res
+}
+
 func (v *editView) consumeKey(key loom.KeyEvent) loom.EventResult {
 	// This app-level binding stays available when a dialog or editor overlay owns
 	// input, so users can always restore mouse reporting from mouse-off mode.
