@@ -1,6 +1,6 @@
 # 464 — Text widgets share one paste sanitiser and RichTextEdit accepts paste
 
-**Status**: Open
+**Status**: Closed — Merged in PR 101 (4a879e15): one shared paste sanitiser for TextInput/TextArea/TextEntry and the system clipboard, RichTextEdit.ConsumePaste and loom edit paste forwarding; table test with the 458 batch 4 payload per widget, host make test green apart from known sandbox-only failures
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
