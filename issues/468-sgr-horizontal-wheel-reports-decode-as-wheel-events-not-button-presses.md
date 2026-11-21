@@ -78,3 +78,16 @@ Searcher audit on main 10cb5ad5:
    `TestPaneHorizontalWheelRoute` (a 66/67 report through a Pane never reaches a widget as
    `MousePress`), Viewport and Table sideways scroll tests, burst for horizontal actions.
 7. Owner check after merge: a sideways touchpad swipe in foot over a wide Table.
+
+## Delivered (host review, 2026-11-21)
+Commits on `sprint/464-468`: f37bd715 (decode 66/67, burst, loom-probe), a762e33b (Viewport,
+View, Table), 7662fdee (docs), plus the API snapshot commit.
+- Review: decisions 1-6 met. Deviations accepted: View also pans `OffsetX` (it has one);
+  Table moves the cell cursor one column per report and fires `OnCellSelect`, because Draw
+  re-derives `scrollCol` from the cursor (ignored without `CellCursor`); AnsiEditor and
+  RichTextEdit re-derive `ScrollX` from the cursor, so they ignore the sideways wheel; TextArea
+  has no horizontal offset (the ticket's "TextArea without wrap" does not exist).
+- Host `make test` (one run): root and cmd/loom-probe ok; failures only the known sandbox ones
+  plus `TestSessionPrefixDetachRestoresCookedTerminal`, which also fails 5 of 6 runs on the
+  pre-sprint base 10cb5ad5 (filed as 491).
+- Pending: Decision 7 owner check (sideways touchpad swipe in foot over a wide Table).

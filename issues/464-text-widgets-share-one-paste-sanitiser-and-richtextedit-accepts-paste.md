@@ -70,3 +70,15 @@ Searcher audit on main 10cb5ad5 (line numbers live at that commit):
 6. Tests: one table test with the 458 batch 4 payload (`a\x03b\rc\x1bd\te\r\nf\u0085g`) per
    widget through a Pane paste route; RichTextEdit single undo step and selection replace;
    `loom edit` view-level paste test. No PTY test in the short tier.
+
+## Delivered (host review, 2026-11-21)
+Commits on `sprint/464-468`: b57d2b4b (shared sanitiser), 6556fe9a (TextInput, TextArea,
+TextEntry), 24a7ea03 (RichTextEdit `ConsumePaste`, `loom edit` forwarding), 79c1c9e7 (docs),
+a5048aba (API snapshot), plus the Upgrading row relabelled `next`.
+- Review: decisions 1-6 met. Deviations accepted: RichTextEdit ignores paste in `ViewMode`,
+  `BoxMode` and with help/save/convert overlays open (same gate as typed text); `loom edit`
+  ignores paste while the search bar or file browser has focus, and the unsaved dialog
+  swallows it (SearchBar has no paste consumer; follow-up only if the owner asks).
+- Host `make test` (one run): all packages ok except the known sandbox-only failures
+  (cmd/loom session attach flag, examples/media width, examples/usage colour cells,
+  internal/session socket path and wait-for-attach), also failing on the pre-sprint base.
