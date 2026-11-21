@@ -179,6 +179,7 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 	// DSR reply cannot be consumed as a key event. Refresh after both signal
 	// registration and the probe, before allocating the first canvas.
 	measure.DetectZWJMode(p.tty, p.tty, p.startRow)
+	measure.DetectVS16RenderPath(p.tty, p.tty, p.startRow)
 	p.refreshStartupSize()
 	cols = p.cols
 	if p.MaxCols > 0 && cols > p.MaxCols {

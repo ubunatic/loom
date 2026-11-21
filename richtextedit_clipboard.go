@@ -25,22 +25,11 @@ func (e *RichTextEdit) copySelectionOrWord() bool {
 	if !e.HasSelection && !e.selectWord() {
 		return false
 	}
-	from, to := e.selectionBounds()
-	e.clampPosition(&from, e.Document.Lines)
-	e.clampPosition(&to, e.Document.Lines)
-	from, to = expandRangeForPills(e.Document.Lines, from, to)
-	if from == to {
+	lines := e.selectionRichLines()
+	if len(lines) == 0 {
 		return false
 	}
-	e.clipboard = nil
-	for lineIndex := from.Line; lineIndex <= to.Line; lineIndex++ {
-		line := e.Document.Lines[lineIndex]
-		start, end := e.selectionLineBounds(lineIndex)
-		end = min(end, richLineRuneCount(line))
-		_, rest := splitRichLine(line, start)
-		part, _ := splitRichLine(RichLine{Spans: rest}, end-start)
-		e.clipboard = append(e.clipboard, RichLine{Spans: part})
-	}
+	e.clipboard = lines
 	e.publishClipboard()
 	return true
 }

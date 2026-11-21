@@ -39,6 +39,14 @@ func ClustersNew(text string) []string
 func ClustersOld(text string) []string
     ClustersOld is the legacy Clusters implementation preserved for comparison.
 
+func DetectVS16RenderPath(input, output *os.File, row int)
+    DetectVS16RenderPath probes how wide an interactive terminal draws a VS16
+    emoji cluster and selects the render path that keeps loom's cell count
+    aligned with it. An explicit LOOM_RENDER_PATH or SetRenderPath wins;
+    on no answer (pipes, timeouts) the environment detection stays in effect.
+    Call it like DetectZWJMode: in raw mode, in the selected screen, before the
+    input reader starts. It is safe to call with non-terminal files.
+
 func DetectZWJMode(input, output *os.File, row int)
     DetectZWJMode probes an interactive terminal after its caller has entered
     raw mode and selected its screen. It is safe to call with non-terminal
@@ -94,6 +102,9 @@ func ReloadEnvSwitches()
 func RenderMode(glyph string, path RenderPath) string
     RenderMode returns the authoritative rendering mode for a glyph for the
     given RenderPath.
+
+func ResetProbedRenderPath()
+    ResetProbedRenderPath forgets the startup VS16 probe result.
 
 func ResetRenderPath()
     ResetRenderPath clears any explicit RenderPath override, reverting to
@@ -194,25 +205,28 @@ type RenderPath string
     profile.
 
 const (
-	// RenderPathVTE targets VTE-based terminals (e.g. GNOME Terminal, Tilix, Ptyxis)
-	// which render VS16 emojis across 2 cells but only advance the cursor by 1 cell.
+	// RenderPathVTE targets terminals that size each code point, so VS16 does not
+	// widen a text-default base: VTE (GNOME Terminal, Tilix, Ptyxis) and
+	// Alacritty. They draw such VS16 emoji 2 cells wide but advance the cursor
+	// by 1 cell, so loom pads the second cell.
 	RenderPathVTE RenderPath = "vte"
 
-	// RenderPathStandard targets modern non-VTE / Wayland terminals (e.g. Foot, Alacritty, Kitty, WezTerm, Ghostty)
-	// which advance cursor by 2 cells natively for wide emoji.
+	// RenderPathStandard targets terminals that size grapheme clusters (e.g.
+	// Foot, Kitty, WezTerm, Ghostty) and advance the cursor 2 cells for wide emoji.
 	RenderPathStandard RenderPath = "standard"
 
 	// RenderPathNonVTE is an alias for RenderPathStandard.
 	RenderPathNonVTE RenderPath = "non-vte"
 )
 func ActiveRenderPath() RenderPath
-    ActiveRenderPath returns the currently active RenderPath (either
-    manually overridden or autodetected once from the environment, see
-    ReloadEnvSwitches).
+    ActiveRenderPath returns the active RenderPath. Precedence: SetRenderPath,
+    then an explicit LOOM_RENDER_PATH, then the startup VS16 probe, then the
+    environment detection (read once, see ReloadEnvSwitches).
 
 func DetectRenderPath() RenderPath
-    DetectRenderPath inspects the process environment and terminal variables to
-    determine the active RenderPath.
+    DetectRenderPath inspects the process environment and terminal variables
+    to determine the RenderPath. It is the fallback when the startup VS16 probe
+    (DetectVS16RenderPath) gets no answer.
 
 type Size struct {
 	Width  int

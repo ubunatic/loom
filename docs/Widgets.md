@@ -539,7 +539,12 @@ cursor without selecting text. The clipboard keeps styled spans internally:
 or equals the last copy, and then pastes the internal clip. System clipboard text
 gets the same multi-line sanitiser as bracketed paste, so CR, CRLF and NEL become
 line breaks and control characters are dropped. A nil backend keeps
-paste on the internal clip. `Ctrl+Z`/`Ctrl+Y` undo;
+paste on the internal clip. `SetPrimary(PrimaryInternal)` keeps the last ended
+selection (mouse release, double or triple click, a keyboard selection step) with
+its styles; a middle-click without Shift inserts it at the click as one undo step,
+dropping any current selection and closing the format popover. Shift+middle-click
+stays the terminal's own paste. The zero value `PrimaryOff` ignores middle-clicks;
+`loom edit` defaults to `internal` (`editor.primary`). `Ctrl+Z`/`Ctrl+Y` undo;
 `Ctrl+R`, `Ctrl+Shift+Y`, `Ctrl+Shift+Z` redo (100 steps; a typing run up to a
 word boundary, a style change, a cut or a paste is one step). Double-click
 selects a word and triple-click a line. `Ctrl+I` arrives only from terminals

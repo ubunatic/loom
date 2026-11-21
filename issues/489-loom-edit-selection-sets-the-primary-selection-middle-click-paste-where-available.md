@@ -57,3 +57,31 @@ feature behind a loom setting." Today middle-click pasting another app's selecti
    `primary: off|internal|system|both` (default `internal`; `system`/`both` also set the
    system primary). Name and values settle in M2 after the canary; unknown values are rejected
    with a clear error like `clipboard:`.
+
+## M2a delivered: loom's own primary buffer (host, 2026-11-21)
+Built ahead of the canary because it needs no external mechanism (decision 2b); the system
+layer (2a) waits for M1.
+- `loom.PrimaryMode` (`off`, `internal`; zero value off), `RichTextEdit.SetPrimary`,
+  `EditorConfig.Primary` from `editor.yaml` `primary:` (spec `editor.primary`, default
+  `internal`; schema rejects other values). `system`/`both` are not accepted yet: they come
+  with the M1 answer.
+- The editor keeps the last ended selection with styles (mouse release, double/triple click,
+  keyboard selection step; copied again only when the range or the document changed). A
+  middle-click without Shift inserts it at the click as one undo step, drops the current
+  selection and closes the format popover. Shift+middle-click, view mode, box mode and `off`
+  leave the click alone (Shift is the terminal's own paste).
+- Tests: `richtextedit_primary_test.go` (paste with styles and undo, popover open, keyboard
+  selection, ignored cases, mode names), `editor_config_test.go` (default, values, rejected
+  value), `internal/editor/edit_489_primary_test.go` (loom edit, internal vs off).
+- Docs: Widgets.md (RichTextEdit clipboard paragraph), Spec.md (`editor.primary`).
+
+### M1 canary (owner): `loom-probe clipboard`
+Run it in alacritty and foot (and any other terminal you use). It prints:
+1. Clipboard helpers on PATH (host sandbox: none, WAYLAND_DISPLAY and DISPLAY set).
+2. An OSC 52 write of `loom-probe primary HH:MM:SS` to the primary selection: afterwards
+   middle-click in another app (a browser text field, a second terminal without mouse grab).
+   Seeing the marker means OSC 52 `p` works there.
+3. OSC 52 read replies for clipboard and primary (493 uses this).
+4. A middle-click and a Shift+middle-click in its window, then q: whether the terminal sends a
+   mouse report, a paste, or both. Both on one plain middle-click would double-insert with
+   M2a, so record it here.

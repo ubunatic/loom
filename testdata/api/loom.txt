@@ -1559,6 +1559,7 @@ type EditorConfig struct {
 	MouseGrab bool          `yaml:"mousegrab" json:"mousegrab"`
 	AltScreen bool          `yaml:"altscreen" json:"altscreen"`
 	Clipboard ClipboardMode `yaml:"clipboard" json:"clipboard"`
+	Primary   PrimaryMode   `yaml:"primary" json:"primary"`
 }
     EditorConfig holds preferences loaded from editor.yaml or spec defaults.
 
@@ -3031,6 +3032,27 @@ func (p *Popup) Draw(c *Canvas, r Rect)
 func (p *Popup) ModalMouseTarget() (Widget, Rect)
     ModalMouseTarget captures mouse input exclusively while the popup is open.
 
+type PrimaryMode int
+    PrimaryMode selects what a RichTextEdit selection does for middle-click
+    paste (issue 489). The zero value is PrimaryOff.
+
+const (
+	// PrimaryOff keeps no primary selection; a middle-click is ignored.
+	PrimaryOff PrimaryMode = iota
+	// PrimaryInternal keeps the last ended selection, with styles, in the
+	// editor; a middle-click without Shift inserts it at the click.
+	PrimaryInternal
+)
+func ParsePrimaryMode(name string) (PrimaryMode, error)
+    ParsePrimaryMode maps a configuration name (off or internal) to its
+    PrimaryMode.
+
+func (m PrimaryMode) String() string
+    String returns the configuration name of the mode.
+
+func (m *PrimaryMode) UnmarshalYAML(value *yaml.Node) error
+    UnmarshalYAML reads a primary mode name: off or internal.
+
 type ProgressBar struct {
 	// Options configures glyphs, brackets and width. Width zero uses the
 	// specced default. Pattern and ANSI are ignored: Done manages the
@@ -3506,7 +3528,8 @@ func (e *RichTextEdit) ConsumeKey(key KeyEvent) EventResult
 
 func (e *RichTextEdit) ConsumeMouse(mouse MouseEvent) EventResult
     ConsumeMouse positions the cursor and supports click-drag selection.
-    It fires OnStateChange when the event changed the document state.
+    It fires OnStateChange when the event changed the document state. A
+    middle-click without Shift inserts the kept primary selection (SetPrimary).
 
 func (e *RichTextEdit) ConsumePaste(event PasteEvent) EventResult
     ConsumePaste inserts a bracketed paste at the caret, replacing the
@@ -3598,6 +3621,10 @@ func (e *RichTextEdit) SetClipboardWriter(write func(string))
 
 func (e *RichTextEdit) SetFocus(focused bool)
     SetFocus sets the editor focus state.
+
+func (e *RichTextEdit) SetPrimary(mode PrimaryMode)
+    SetPrimary selects the middle-click paste mode. PrimaryOff also forgets the
+    kept selection.
 
 func (e *RichTextEdit) SetSelection(from, to RichPosition)
     SetSelection sets a half-open selection range in rune offsets.

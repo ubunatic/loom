@@ -20,6 +20,11 @@
       "type": "string",
       "enum": ["terminal", "system", "both"],
       "description": "Copy and paste route: terminal (OSC 52 only), system (helper only) or both"
+    },
+    "primary": {
+      "type": "string",
+      "enum": ["off", "internal"],
+      "description": "Middle-click paste: internal keeps the last selection and a middle-click inserts it; off ignores middle-clicks"
     }
   }
 }

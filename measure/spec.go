@@ -40,12 +40,14 @@ type EmojiOverride struct {
 type RenderPath string
 
 const (
-	// RenderPathVTE targets VTE-based terminals (e.g. GNOME Terminal, Tilix, Ptyxis)
-	// which render VS16 emojis across 2 cells but only advance the cursor by 1 cell.
+	// RenderPathVTE targets terminals that size each code point, so VS16 does not
+	// widen a text-default base: VTE (GNOME Terminal, Tilix, Ptyxis) and
+	// Alacritty. They draw such VS16 emoji 2 cells wide but advance the cursor
+	// by 1 cell, so loom pads the second cell.
 	RenderPathVTE RenderPath = "vte"
 
-	// RenderPathStandard targets modern non-VTE / Wayland terminals (e.g. Foot, Alacritty, Kitty, WezTerm, Ghostty)
-	// which advance cursor by 2 cells natively for wide emoji.
+	// RenderPathStandard targets terminals that size grapheme clusters (e.g.
+	// Foot, Kitty, WezTerm, Ghostty) and advance the cursor 2 cells for wide emoji.
 	RenderPathStandard RenderPath = "standard"
 
 	// RenderPathNonVTE is an alias for RenderPathStandard.
@@ -186,26 +188,40 @@ func ActiveEmojiSpec() EmojiSpec {
 	return rt.spec
 }
 
-// DetectRenderPath inspects the process environment and terminal variables to determine the active RenderPath.
+// renderPathFromEnv parses LOOM_RENDER_PATH; ok is false when it is unset or
+// names no known path.
+func renderPathFromEnv() (RenderPath, bool) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("LOOM_RENDER_PATH"))) {
+	case "vte":
+		return RenderPathVTE, true
+	case "standard", "non-vte", "foot", "modern":
+		return RenderPathStandard, true
+	}
+	return "", false
+}
+
+// DetectRenderPath inspects the process environment and terminal variables to
+// determine the RenderPath. It is the fallback when the startup VS16 probe
+// (DetectVS16RenderPath) gets no answer.
 func DetectRenderPath() RenderPath {
-	if v := strings.ToLower(strings.TrimSpace(os.Getenv("LOOM_RENDER_PATH"))); v != "" {
-		switch v {
-		case "vte":
-			return RenderPathVTE
-		case "standard", "non-vte", "foot", "modern":
-			return RenderPathStandard
-		}
+	if path, ok := renderPathFromEnv(); ok {
+		return path
 	}
 	// Detect foot terminal via dedicated environment variables
 	if os.Getenv("FOOT_TERMINAL_PID") != "" || os.Getenv("FOOT_APP_ID") != "" {
 		return RenderPathStandard
 	}
 	term := strings.ToLower(strings.TrimSpace(os.Getenv("TERM")))
-	if term == "foot" || term == "foot-extra" || term == "alacritty" || term == "xterm-kitty" || term == "ghostty" {
+	prog := strings.ToLower(strings.TrimSpace(os.Getenv("TERM_PROGRAM")))
+	// Alacritty sizes each code point: VS16 does not widen a text-default
+	// base, so it needs the VTE path's padding (issue 494, alacritty 0.17).
+	if term == "alacritty" || prog == "alacritty" {
+		return RenderPathVTE
+	}
+	if term == "foot" || term == "foot-extra" || term == "xterm-kitty" || term == "ghostty" {
 		return RenderPathStandard
 	}
-	prog := strings.ToLower(strings.TrimSpace(os.Getenv("TERM_PROGRAM")))
-	if prog == "foot" || prog == "ghostty" || prog == "wezterm" || prog == "alacritty" || prog == "kitty" {
+	if prog == "foot" || prog == "ghostty" || prog == "wezterm" || prog == "kitty" {
 		return RenderPathStandard
 	}
 	if os.Getenv("VTE_VERSION") != "" {
@@ -215,13 +231,20 @@ func DetectRenderPath() RenderPath {
 	return RenderPathVTE
 }
 
-// ActiveRenderPath returns the currently active RenderPath (either manually
-// overridden or autodetected once from the environment, see ReloadEnvSwitches).
+// ActiveRenderPath returns the active RenderPath. Precedence: SetRenderPath,
+// then an explicit LOOM_RENDER_PATH, then the startup VS16 probe, then the
+// environment detection (read once, see ReloadEnvSwitches).
 func ActiveRenderPath() RenderPath {
 	if p := currentRenderPath.Load(); p != nil {
 		return *p
 	}
-	return env().detectedRenderPath
+	s := env()
+	if !s.renderPathExplicit {
+		if p := probedRenderPath.Load(); p != nil {
+			return *p
+		}
+	}
+	return s.detectedRenderPath
 }
 
 // SetRenderPath sets an explicit override for the active RenderPath.

@@ -65,6 +65,7 @@ func (e *RichTextEdit) commit(typing, boundary, style bool, fromLine, toLine int
 		return
 	}
 	e.revalidateBoxSelection()
+	e.primaryStale = true
 	e.redoStack = nil
 	if !(typing && e.typingRun) {
 		e.undoStack = append(e.undoStack, before)

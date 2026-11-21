@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+	"ubunatic.com/loom/measure"
 )
 
 // Session runs a command on a real PTY and mirrors its output into a VT.
@@ -69,6 +70,11 @@ func Start(t *testing.T, cols, rows int, name string, args ...string) *Session {
 		if !strings.HasPrefix(entry, "LOOM_ZWJ=") && !strings.HasPrefix(entry, "LOOMCOLOR=") {
 			s.cmd.Env = append(s.cmd.Env, entry)
 		}
+	}
+	if os.Getenv("LOOM_RENDER_PATH") == "" {
+		// The VS16 width probe gets no answer either; keep the path the
+		// environment selects, which the test-side VT uses too.
+		s.cmd.Env = append(s.cmd.Env, "LOOM_RENDER_PATH="+string(measure.DetectRenderPath()))
 	}
 	s.cmd.Env = append(s.cmd.Env, "LOOM_ZWJ=join")       // PTY tests have no terminal emulator to answer DSR.
 	s.cmd.Env = append(s.cmd.Env, "LOOMCOLOR=truecolor") // Keep test child rendering independent of the caller's terminal environment.

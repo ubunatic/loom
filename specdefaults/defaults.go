@@ -198,6 +198,7 @@ type EditorDefaults struct {
 	Clipboard                    string            `yaml:"clipboard"`
 	ClipboardTimeout             time.Duration     `yaml:"clipboard_timeout"`
 	ClipboardMaxBytes            int               `yaml:"clipboard_max_bytes"`
+	Primary                      string            `yaml:"primary"`
 	HotkeySaveKey                string            `yaml:"hotkey_save_key"`
 	HotkeyFilesKey               string            `yaml:"hotkey_files_key"`
 	HotkeyFilesSecondaryBinding  string            `yaml:"hotkey_files_secondary_binding"`
@@ -1127,7 +1128,7 @@ func (d SpinnerDefaults) Validate() error {
 }
 
 // Validate checks the clipboard settings. The mode names mirror the
-// ClipboardMode names of the loom package.
+// ClipboardMode and PrimaryMode names of the loom package.
 func (d EditorDefaults) Validate() error {
 	switch d.Clipboard {
 	case "terminal", "system", "both":
@@ -1139,6 +1140,11 @@ func (d EditorDefaults) Validate() error {
 	}
 	if d.ClipboardMaxBytes <= 0 {
 		return fmt.Errorf("editor.clipboard_max_bytes must be positive")
+	}
+	switch d.Primary {
+	case "off", "internal":
+	default:
+		return fmt.Errorf("editor.primary %q must be off or internal", d.Primary)
 	}
 	return nil
 }

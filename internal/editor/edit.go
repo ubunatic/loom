@@ -48,8 +48,9 @@ func configureEditPane(pane *loom.Pane, cfg loom.EditorConfig) {
 }
 
 // configureClipboard gives the editor its clipboard mode and the system helper
-// found on this host. Without a helper, system and both fall back to terminal
-// so that copy still reaches the terminal as OSC 52.
+// found on this host, and its middle-click paste mode. Without a helper, system
+// and both fall back to terminal so that copy still reaches the terminal as
+// OSC 52.
 func configureClipboard(edit *loom.RichTextEdit, cfg loom.EditorConfig) {
 	defs := loom.SpeccedDefaults.Editor
 	backend := loom.DetectSystemClipboard(defs.ClipboardTimeout, defs.ClipboardMaxBytes)
@@ -58,6 +59,7 @@ func configureClipboard(edit *loom.RichTextEdit, cfg loom.EditorConfig) {
 		mode = loom.ClipboardTerminal
 	}
 	edit.SetClipboard(mode, backend)
+	edit.SetPrimary(cfg.Primary)
 }
 
 type editView struct {

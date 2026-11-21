@@ -12,6 +12,7 @@ import (
 // It fires OnStateChange when the key changed the document state.
 func (e *RichTextEdit) ConsumeKey(key KeyEvent) EventResult {
 	defer e.notifyStateChange()
+	defer e.capturePrimary()
 	e.styleNotice = ""
 	return e.consumeKey(key)
 }
