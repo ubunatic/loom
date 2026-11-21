@@ -64,7 +64,7 @@ func (e *RichTextEdit) pasteClipboard() {
 	clip := e.clipboard
 	if e.clipboardMode != ClipboardTerminal && e.clipboardBackend != nil {
 		if text, err := e.clipboardBackend.Paste(); err == nil {
-			text = sanitizeClipboardText(text)
+			text = sanitizePasteMultiLine(text)
 			if text != "" && text != e.clipboardText {
 				clip = plainRichLines(text)
 			}
