@@ -20,6 +20,17 @@ shows the widget's resolved 0-based cell coordinates and the original 1-based
 SGR report coordinates. A `+` marks the resolved cell in the view. Press `q` or
 `Esc` to exit.
 
+`loom monitor` opens a full-screen view of every input event loom decodes. It
+shows the keyboard with the keycap and modifiers held, the touchpad wheel burst,
+the mouse buttons held and the 0-based pointer, and an event log of keys, mouse
+reports, pastes, terminal replies and resizes. Repeated hover, drag and wheel
+reports fold into one log line with a count. PgUp, PgDn, Home and End, or the
+wheel over the log, scroll the log; new lines follow the bottom until you scroll
+up. Press Ctrl+Q or F10 twice within a second to quit: the first press only
+arms the quit and logs a notice. The quit keys, the quit window and the log size
+come from the `monitor` section of `spec/defaults.yaml`. `--theme` picks a
+colour theme.
+
 The command reuses `loom.DetectColorProfile` and `measure.DetectRenderPath` so
 reported capabilities follow the same detection rules as Loom rendering.
 
