@@ -9,8 +9,10 @@ import (
 
 // ConsumeMouse positions the cursor and supports click-drag selection.
 // It fires OnStateChange when the event changed the document state.
+// A middle-click without Shift inserts the kept primary selection (SetPrimary).
 func (e *RichTextEdit) ConsumeMouse(mouse MouseEvent) EventResult {
 	defer e.notifyStateChange()
+	defer e.capturePrimary()
 	return e.consumeMouse(mouse)
 }
 
@@ -66,6 +68,11 @@ func (e *RichTextEdit) consumeMouse(mouse MouseEvent) EventResult {
 		case MousePress:
 			e.popoverRelease = false
 		}
+	}
+	if e.popoverOpen() && !e.dragSelecting && e.primaryPasteReady(mouse) && !e.popoverHit(mouse.X, mouse.Y) {
+		// Select, then middle-click elsewhere: the popover closes and the
+		// paste goes ahead, as with no popover.
+		e.clearPopoverKeyboardState(true)
 	}
 	if e.popoverOpen() && !e.dragSelecting {
 		if !e.popoverHit(mouse.X, mouse.Y) {
@@ -152,6 +159,9 @@ func (e *RichTextEdit) consumeMouse(mouse MouseEvent) EventResult {
 		e.ScrollY++
 		return Handled()
 	case MousePress:
+		if e.primaryPasteReady(mouse) {
+			return e.pastePrimary(mouse)
+		}
 		if mouse.Button != MouseLeft || !e.mouseInBounds(mouse) {
 			return Ignored()
 		}

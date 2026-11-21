@@ -142,3 +142,32 @@ func TestLoadEditorConfigInvalidFile(t *testing.T) {
 		t.Fatalf("unknown theme error = %v, want unknown theme error", err)
 	}
 }
+
+// TestLoadEditorConfigPrimary covers the issue 489 setting: the spec default,
+// both names, and a rejected unknown value.
+func TestLoadEditorConfigPrimary(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg, err := loom.LoadEditorConfig("")
+	if err != nil {
+		t.Fatalf("LoadEditorConfig(\"\"): %v", err)
+	}
+	if want, _ := loom.ParsePrimaryMode(loom.SpeccedDefaults.Editor.Primary); cfg.Primary != want || want != loom.PrimaryInternal {
+		t.Fatalf("Primary = %v, want spec default internal", cfg.Primary)
+	}
+	dir := t.TempDir()
+	for name, want := range map[string]loom.PrimaryMode{"off": loom.PrimaryOff, "internal": loom.PrimaryInternal} {
+		path := filepath.Join(dir, name+".yaml")
+		if err := os.WriteFile(path, []byte("primary: "+name+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := loom.LoadEditorConfig(path)
+		if err != nil || cfg.Primary != want {
+			t.Fatalf("primary: %s gives %v, %v; want %v", name, cfg.Primary, err, want)
+		}
+	}
+	bad := filepath.Join(dir, "bad.yaml")
+	_ = os.WriteFile(bad, []byte("primary: sometimes\n"), 0600)
+	if _, err := loom.LoadEditorConfig(bad); err == nil || !strings.Contains(err.Error(), "schema validation failed") {
+		t.Fatalf("primary: sometimes error = %v, want schema validation failed", err)
+	}
+}

@@ -31,6 +31,7 @@ type EditorConfig struct {
 	MouseGrab bool          `yaml:"mousegrab" json:"mousegrab"`
 	AltScreen bool          `yaml:"altscreen" json:"altscreen"`
 	Clipboard ClipboardMode `yaml:"clipboard" json:"clipboard"`
+	Primary   PrimaryMode   `yaml:"primary" json:"primary"`
 }
 
 // UnmarshalYAML reads a clipboard mode name: terminal, system or both.
@@ -66,11 +67,16 @@ func LoadEditorConfig(path string) (EditorConfig, error) {
 	if err != nil {
 		return EditorConfig{}, fmt.Errorf("spec editor.clipboard: %w", err)
 	}
+	primary, err := ParsePrimaryMode(SpeccedDefaults.Editor.Primary)
+	if err != nil {
+		return EditorConfig{}, fmt.Errorf("spec editor.primary: %w", err)
+	}
 	defaults := EditorConfig{
 		Theme:     SpeccedDefaults.Editor.Theme,
 		MouseGrab: SpeccedDefaults.Editor.MouseGrab,
 		AltScreen: SpeccedDefaults.Editor.AltScreen,
 		Clipboard: mode,
+		Primary:   primary,
 	}
 
 	explicitPath := path != ""

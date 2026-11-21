@@ -302,7 +302,8 @@ compile time. No additional runtime configuration file is required.
 - `editor`: theme, mouse capture, alternate screen, clipboard route (`clipboard`:
   `terminal`, `system` or `both`, default `both`; `editor.yaml` may set it, while
   `clipboard_timeout` (500ms) and `clipboard_max_bytes` (1 MiB) are spec-only
-  limits for the system helper), initial pane height and
+  limits for the system helper), middle-click paste (`primary`: `off` or `internal`,
+  default `internal`; `editor.yaml` may set it), initial pane height and
   width cap, resize behavior, file-bar/sidebar visibility, browser width rules,
   search overlay dimensions and initial mode, case sensitivity, status/hint
   visibility, chrome glyphs, text, dialog buttons, hotkeys and screenshot naming,

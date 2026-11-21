@@ -110,6 +110,11 @@ type RichTextEdit struct {
 	clipboardWrite          func(string)
 	clipboardMode           ClipboardMode
 	clipboardBackend        ClipboardBackend
+	primaryMode             PrimaryMode
+	primary                 []RichLine   // last ended selection, for middle-click paste (issue 489)
+	primaryFrom, primaryTo  RichPosition // range primary was copied from
+	primaryHeld             bool         // primary holds a selection
+	primaryStale            bool         // the document changed since primary was copied
 	undoStack               []richSnapshot
 	redoStack               []richSnapshot
 	typingRun               bool
