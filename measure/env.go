@@ -17,6 +17,7 @@ type envSwitches struct {
 	zwjOverrideSet     bool
 	zwjOverride        int32      // zwjSplit or zwjJoin; valid when zwjOverrideSet
 	detectedRenderPath RenderPath // DetectRenderPath result; used when no SetRenderPath override
+	renderPathExplicit bool       // LOOM_RENDER_PATH names a path; the startup probe keeps out
 }
 
 var envSnapshot atomic.Pointer[envSwitches]
@@ -35,6 +36,7 @@ func ReloadEnvSwitches() {
 		fastMeasure:        fastMeasureFromEnv(),
 		detectedRenderPath: DetectRenderPath(),
 	}
+	_, s.renderPathExplicit = renderPathFromEnv()
 	if mode, ok := parseZWJMode(os.Getenv("LOOM_ZWJ")); ok {
 		s.zwjOverrideSet = true
 		s.zwjOverride = mode

@@ -98,6 +98,23 @@ and alacritty draw the parts separately (8 columns). Regional-indicator flags ar
 - Recorded `.ansi` frames bake in the recorder's mode (`join`) and are only column-exact in joining
   terminals.
 
+## Terminal VS16 Detection (issue 494)
+
+Terminals also disagree on a text-default base plus VS16 such as `⚙️` (U+2699 U+FE0F): VTE
+(GNOME Terminal, Tilix, Ptyxis) and alacritty 0.17 advance 1 cell, foot, kitty, wezterm and
+ghostty advance 2. loom counts 2 cells either way; on a 1-cell terminal the VTE render path pads
+the second cell, else box borders drift left by one cell per such glyph.
+
+- `Pane.run` calls `measure.DetectVS16RenderPath` right after the ZWJ probe: it writes `⚙️`, reads
+  the cursor column with `ESC[6n` (200 ms timeout) and erases the probe row. An advance of 1
+  selects `RenderPathVTE`, an advance of `vs16_default_width` selects `RenderPathStandard`.
+- Precedence in `measure.ActiveRenderPath`: `SetRenderPath`, then an explicit `LOOM_RENDER_PATH`
+  (which also skips the probe), then the probe answer, then `DetectRenderPath` from `TERM`,
+  `TERM_PROGRAM`, `FOOT_*` and `VTE_VERSION`. Without an answer (pipes, timeouts, `loom eval`
+  and other commands that run no pane) the environment guess stays; it maps alacritty to the VTE
+  path.
+- PTY tests pin `LOOM_RENDER_PATH` to the detected path, since no emulator answers the probe.
+
 ## VS16 Portability in Static `.ansi` Asset Files (2026-09-29)
 
 Static ANSI art files (e.g. design mockups in `docs/data/`) may embed VS16 variation selectors

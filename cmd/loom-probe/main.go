@@ -103,6 +103,7 @@ func run(input *os.File, output io.Writer) error {
 		{name: "ZWJ family", text: "👨‍👩‍👧‍👦"},
 		{name: "DE flag", text: "🇩🇪"},
 		{name: "plain emoji", text: "😀"},
+		{name: "VS16 gear", text: "\u2699\uFE0F"},
 	}
 	results := make([]result, 0, len(samples))
 	for i, s := range samples {

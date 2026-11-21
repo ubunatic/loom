@@ -251,10 +251,20 @@ func TestPaneAlternateScreenModeRestoresPrimaryScreen(t *testing.T) {
 // convention (docs/Canary.md).
 func openPTY(t *testing.T) (master, slave *os.File) {
 	t.Helper()
-	t.Cleanup(measure.ReloadEnvSwitches)
-	t.Setenv("LOOM_ZWJ", "join") // This test PTY has no terminal emulator to answer DSR.
-	measure.ReloadEnvSwitches()
+	pinTerminalProbes(t)
 	return openPTYForProbe(t)
+}
+
+// pinTerminalProbes skips the startup DSR probes (ZWJ and VS16 width): a
+// test PTY has no terminal emulator to answer them. The render path stays the
+// one the environment selects.
+func pinTerminalProbes(t *testing.T) {
+	t.Helper()
+	t.Cleanup(measure.ReloadEnvSwitches)
+	path := measure.DetectRenderPath()
+	t.Setenv("LOOM_ZWJ", "join")
+	t.Setenv("LOOM_RENDER_PATH", string(path))
+	measure.ReloadEnvSwitches()
 }
 
 func openPTYForProbe(t *testing.T) (master, slave *os.File) {
@@ -268,6 +278,12 @@ func openPTYForProbe(t *testing.T) (master, slave *os.File) {
 func openPTYWithCookedState(t *testing.T) (master, slave *os.File, cooked *term.State) {
 	if testing.Short() {
 		t.Skip("PTY, media or subprocess integration test")
+	}
+	if os.Getenv("LOOM_RENDER_PATH") == "" {
+		// No emulator answers the VS16 width probe; keep the detected path.
+		t.Cleanup(measure.ReloadEnvSwitches)
+		t.Setenv("LOOM_RENDER_PATH", string(measure.DetectRenderPath()))
+		measure.ReloadEnvSwitches()
 	}
 
 	t.Helper()
