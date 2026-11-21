@@ -37,7 +37,7 @@ func (p *Pane) dispatchMouseRead(root Widget, canvas *Canvas, raw []byte, redraw
 		}
 		// A fast wheel burst delivers each report more than once (issue 451).
 		times := 1
-		if me.Action == MouseScrollUp || me.Action == MouseScrollDown {
+		if isWheel(me.Action) {
 			times = p.wheelRepeat(me.Action)
 		}
 		for range times {
