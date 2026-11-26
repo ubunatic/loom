@@ -19,6 +19,7 @@ Using SGR `Dim` (`Style{Dim: true}`) for borders dims the terminal's foreground 
 ## 2. Scope & Notes
 
 - Check live code and `spec/defaults.yaml`, `spec/themes.yaml`, `box.go`, `theme.go`, and `text_entry_frame.go` before implementing.
-- Provide a clear setting/option/style for box borders (e.g., `BorderColor` / `BoxStyle` / theme `border_fg` default) and set `FG 239` (`ColorIndex(239)`) as the default where box borders use the default style.
+- Provide a clear setting/option/style for box borders (e.g., `BorderColor` / `BoxStyle.Border` / theme `border_fg` default) and set `FG 239` (`ColorIndex(239)`) as the default for **box borders only**.
+- Keep labels (`Title`, `Hint`, `Footer`, `TextEntryFrame.LabelColor`, `BoxStyle.Title`/`Footer`) on their existing style (`SGR 2` / `Style{Dim: true}` or theme default) so label text stays legible across backgrounds.
 - Preserve explicit caller overrides (`BorderColor`, custom `BoxStyle`, theme overrides) and check existing visual/golden tests.
 - Keep `docs/Upgrading.md` updated if any default visual/API contract changes for callers.
