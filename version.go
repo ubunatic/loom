@@ -1,3 +1,3 @@
 package loom
 
-var Version = "0.17.0"
+var Version = "0.18.0"
