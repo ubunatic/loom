@@ -1,6 +1,6 @@
 # 503 — lint: fix 14 ineffassign diagnostics
 
-**Status**: Open
+**Status**: Closed — Fixed all 14 ineffassign diagnostics across 11 files in b510f78f; gokay check --all --json reports 0 ineffassign issues and 69/69 packages pass.
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
