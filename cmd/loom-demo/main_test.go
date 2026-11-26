@@ -63,11 +63,9 @@ func TestNestedTabsMeta(t *testing.T) {
 	}
 
 	// Ensure we're NOT on the tabs tab initially
-	initialIdx := host.Focus()
-	if initialIdx == tabsIdx {
+	if host.Focus() == tabsIdx {
 		// Switch to split if tabs was default
 		host.SetFocusIndex(0)
-		initialIdx = 0
 	}
 
 	// Switch focus to the hosted tabs example

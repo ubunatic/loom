@@ -15,10 +15,7 @@ func (p *Pane) Resize(newHeight int) {
 	if newHeight < 1 {
 		newHeight = 1
 	}
-	cols, termRows := termSize(p.fd)
-	if cols < 1 {
-		cols = 80
-	}
+	_, termRows := termSize(p.fd)
 	p.wantRows = newHeight
 	if p.fullActive || p.altActive {
 		return // the layout owns the rows; wantRows applies when inline again

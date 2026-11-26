@@ -192,7 +192,7 @@ func TestSystemClipboardPasteTimeout(t *testing.T) {
 }
 
 func TestSystemClipboardSizeCap(t *testing.T) {
-	backend, record := stubBackend(t, "big", "1024", time.Second, 1024)
+	backend, _ := stubBackend(t, "big", "1024", time.Second, 1024)
 	text, err := backend.Paste()
 	if err != nil || len(text) != 1024 {
 		t.Fatalf("Paste() at the cap = %d bytes, err %v; want 1024, nil", len(text), err)
@@ -203,7 +203,7 @@ func TestSystemClipboardSizeCap(t *testing.T) {
 		t.Fatalf("Paste() over the cap error = %v, want errClipboardTooLarge", err)
 	}
 
-	backend, record = stubBackend(t, "record", "", time.Second, 4)
+	backend, record := stubBackend(t, "record", "", time.Second, 4)
 	if err := backend.Copy("12345"); !errors.Is(err, errClipboardTooLarge) {
 		t.Fatalf("Copy() over the cap error = %v, want errClipboardTooLarge", err)
 	}

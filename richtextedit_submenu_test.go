@@ -366,7 +366,7 @@ func TestRichTextEditPopoverSpaceAndArrowsStayInsideNestedGalleryWrapper(t *test
 	}
 	assertMenuHandled(t, tabs.ConsumeKey(KeyEvent{Key: "ctrl-space"}))
 	popoverFocusAction(t, edit, "ColorPicker")
-	cursor, selectionFrom, selectionTo, selection = edit.Cursor, edit.SelectionFrom, edit.SelectionTo, edit.HasSelection
+	cursor = edit.Cursor
 	assertMenuHandled(t, tabs.ConsumeKey(space))
 	assertMenuHandled(t, tabs.ConsumeKey(KeyEvent{Key: "esc"}))
 	if edit.popoverColorPicker != nil || edit.HasSelection || edit.Cursor != cursor {

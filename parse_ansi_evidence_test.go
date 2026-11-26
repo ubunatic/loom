@@ -137,7 +137,6 @@ func TestGenerateM1Evidence(t *testing.T) {
 	x += 2
 	cells = loom.ParseANSI("\x1b[44m \x1b[0m")
 	canvas.Set(x, y, cells[0])
-	x += 2
 
 	// Row 7: Combined (bold + color + background)
 	y = 7

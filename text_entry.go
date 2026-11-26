@@ -412,11 +412,10 @@ func (e *TextEntry) drawText(c *Canvas, r Rect) {
 	styles := e.unitStyles()
 	for y := 0; y < r.H && e.scroll+y < len(rows); y++ {
 		row := rows[e.scroll+y]
-		x := r.X
 		if y == 0 { // the prompt stays on the first visible row while the text scrolls
-			x = e.writeClipped(c, x, r.Y+y, right, e.prompt, Style{})
+			e.writeClipped(c, r.X, r.Y+y, right, e.prompt, Style{})
 		}
-		x = r.X + promptW
+		x := r.X + promptW
 		if len(e.units) == 0 && e.scroll+y == 0 {
 			e.writeClipped(c, x, r.Y+y, right, textEntryFirstLine(e.placeholder), Style{Dim: true})
 			continue

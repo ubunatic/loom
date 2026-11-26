@@ -1133,7 +1133,6 @@ func TestRichTextEditVerticalVoidCursorDoesNotEditUntilTyping(t *testing.T) {
 	e := richEditorLines("abcd", "x")
 	e.GhostCursorEnabled = true
 	e.Cursor = RichPosition{Offset: 4}
-	before := richLinesText(e.Document.Lines)
 	if got := e.ConsumeKey(KeyEvent{Key: "down"}); !got.Consumed || !e.cursorInVoid || e.voidLine != 1 || e.voidColumn != 4 {
 		t.Fatalf("Down into short-line void = %+v, void=%v at %d,%d", got, e.cursorInVoid, e.voidLine, e.voidColumn)
 	}
@@ -1155,7 +1154,7 @@ func TestRichTextEditVerticalVoidCursorDoesNotEditUntilTyping(t *testing.T) {
 	e = richEditorLines("x")
 	e.GhostCursorEnabled = true
 	e.Cursor.Offset = 1
-	before = richLinesText(e.Document.Lines)
+	before := richLinesText(e.Document.Lines)
 	e.ConsumeKey(KeyEvent{Key: "down"})
 	e.ConsumeKey(KeyEvent{Key: "up"})
 	if got := richLinesText(e.Document.Lines); got != before || e.cursorInVoid {

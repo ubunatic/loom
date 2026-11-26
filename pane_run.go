@@ -575,9 +575,6 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 				// arrive in the same read. CSI/SS3 continuations still join.
 				if len(pending) == 1 && pending[0] == 27 && raw[0] != '[' && raw[0] != 'O' {
 					ke := DecodeKey(pending)
-					pending = nil
-					pendingC = nil
-					pendingDeadline = time.Time{}
 					p.triggerCursorPulse(time.Now())
 					if quit, handled := p.handleHelpKey(ke); handled {
 						if quit {
@@ -591,9 +588,6 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 					// Expired bytes are a completed key boundary even when the
 					// read case wins, so later input must not turn ESC into Alt.
 					ke := DecodeKey(pending)
-					pending = nil
-					pendingC = nil
-					pendingDeadline = time.Time{}
 					p.triggerCursorPulse(time.Now())
 					if quit, handled := p.handleHelpKey(ke); handled {
 						if quit {

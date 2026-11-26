@@ -215,10 +215,6 @@ func (v *View) ConsumeKey(e KeyEvent) (quit EventResult) {
 	if maxScroll < 0 {
 		maxScroll = 0
 	}
-	key := e.Key
-	if key == "" {
-		key = e.Text
-	}
 	page := max(1, v.lastH)
 	halfPage := max(1, page/2)
 	bindings := SpeccedDefaults.View.Bindings

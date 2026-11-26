@@ -351,7 +351,7 @@ func Test287SearchQueryClickTypeLeavesDocumentUnchanged(t *testing.T) {
 	view, path := new287View(t, content)
 	view.ConsumeKey(loom.KeyEvent{Key: "ctrl-f"})
 	view.ConsumeKey(loom.KeyEvent{Key: "tab"})
-	c := draw287(view, 100, 24)
+	draw287(view, 100, 24)
 	if view.focused != focusEditor {
 		t.Fatalf("setup: focus = %v, want the editor", view.focused)
 	}
@@ -367,7 +367,7 @@ func Test287SearchQueryClickTypeLeavesDocumentUnchanged(t *testing.T) {
 	if view.searchQuery != "X" {
 		t.Fatalf("searchQuery = %q, want X", view.searchQuery)
 	}
-	c = draw287(view, 100, 24)
+	c := draw287(view, 100, 24)
 	if row := canvasPlainRow(c, view.searchRect.Y+1); !strings.Contains(row, "X") {
 		t.Fatalf("typed query not shown in the query row: %q", row)
 	}

@@ -135,10 +135,6 @@ func (s *Split) drawDivider(c *Canvas) {
 // ConsumeKey traverses children with Tab and Shift-Tab, then delegates other
 // keys to the focused child.
 func (s *Split) ConsumeKey(e KeyEvent) EventResult {
-	key := e.Key
-	if key == "" {
-		key = e.Text
-	}
 	s.ensureFocus()
 	if child := s.focusedChild(); child != nil {
 		if result := child.ConsumeKey(e); result.Consumed {
