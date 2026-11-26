@@ -1,6 +1,6 @@
 # 502 — lint: fix 5 staticcheck diagnostics
 
-**Status**: Open
+**Status**: Closed — Fixed all 5 staticcheck diagnostics (SA6003, SA9003, SA1011) in f368058a; gokay check --all --json reports 0 staticcheck issues and 69/69 packages pass.
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
