@@ -1,4 +1,4 @@
-# 461 — SearchBar: clip query, add caret navigation, and make cmdBar optional
+# 500 — SearchBar: clip query, add caret navigation, and make cmdBar optional
 
 **Status**: Open
 **Priority**: P2 (Medium)

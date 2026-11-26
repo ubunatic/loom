@@ -1,4 +1,4 @@
-# 460 — measure: Indic conjuncts split into two clusters, follow current UAX 29 segmentation
+# 499 — measure: Indic conjuncts split into two clusters, follow current UAX 29 segmentation
 
 **Status**: Open
 **Priority**: P2 (Medium)

@@ -1,4 +1,4 @@
-# 457 — Research TUIOS and the Charm stack against loom
+# 496 — Research TUIOS and the Charm stack against loom
 
 **Status**: Closed — reports, features.md and summary.md in docs/studies/tuios; tickets 459-480 filed after owner go; follow-up 458 closed (see docs/studies/2026-11-11-tuios-research-and-jules-sweep-story.md)
 **Priority**: P2 (Medium)

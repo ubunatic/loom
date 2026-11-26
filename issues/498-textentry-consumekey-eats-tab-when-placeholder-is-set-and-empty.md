@@ -1,4 +1,4 @@
-# 459 — TextEntry.ConsumeKey eats Tab when Placeholder is set and empty
+# 498 — TextEntry.ConsumeKey eats Tab when Placeholder is set and empty
 
 **Status**: Open
 **Priority**: P2 (Medium)
