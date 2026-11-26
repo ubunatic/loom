@@ -84,5 +84,4 @@ upkeep.
 | 498 | [498-textentry-consumekey-eats-tab-when-placeholder-is-set-and-empty.md](498-textentry-consumekey-eats-tab-when-placeholder-is-set-and-empty.md) | TextEntry.ConsumeKey eats Tab when Placeholder is set and empty | Open |
 | 499 | [499-measure-indic-conjuncts-split-into-two-clusters-follow-current-uax-29-segmentation.md](499-measure-indic-conjuncts-split-into-two-clusters-follow-current-uax-29-segmentation.md) | measure: Indic conjuncts split into two clusters, follow current UAX 29 segmentation | Open |
 | 500 | [500-searchbar-clip-query-add-caret-navigation-and-make-cmdbar-optional.md](500-searchbar-clip-query-add-caret-navigation-and-make-cmdbar-optional.md) | SearchBar: clip query, add caret navigation, and make cmdBar optional | Open |
-| 501 | [501-make-fg-239-slim-the-default-border-style-color-for-all-box-borders.md](501-make-fg-239-slim-the-default-border-style-color-for-all-box-borders.md) | Make FG 239 (slim) the default border style/color for all box borders | Open |
 <!-- harnez:end issues-active-index -->

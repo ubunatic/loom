@@ -49,7 +49,7 @@ themes:
     progress_fg:      default
     progress_bg:      default
     progress_bold:    false
-    border_fg:        default
+    border_fg:        239
     border_bg:        default
     focus_bg:         238 # dark grey cell highlight; NewGrid's default sources this value
     media_loading_fg: "#808080"

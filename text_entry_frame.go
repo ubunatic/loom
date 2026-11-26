@@ -158,9 +158,18 @@ func (e *TextEntry) maxRows() int {
 	return max(1, rows*d.MaxHeightPercent/100)
 }
 
+// DefaultBorderStyle is the default style for box borders (FG 239, slim).
+var DefaultBorderStyle = Style{FG: ColorIndex(239)}
+
 // frameStyles returns the border and label styles.
+// Unset BorderColor defaults to DefaultBorderStyle (FG 239); unset LabelColor defaults to Dim (SGR 2).
 func (e *TextEntry) frameStyles() (border, label Style) {
-	return e.frameColor(e.frame.BorderColor), e.frameColor(e.frame.LabelColor)
+	if strings.TrimSpace(e.frame.BorderColor) == "" {
+		border = DefaultBorderStyle
+	} else {
+		border = e.frameColor(e.frame.BorderColor)
+	}
+	return border, e.frameColor(e.frame.LabelColor)
 }
 
 func (e *TextEntry) frameColor(name string) Style {
@@ -168,6 +177,8 @@ func (e *TextEntry) frameColor(name string) Style {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "", "dim":
 		return dim
+	case "slim":
+		return DefaultBorderStyle
 	case "default":
 		return Style{}
 	}

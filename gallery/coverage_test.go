@@ -246,11 +246,11 @@ func TestTextEntryDemoFrameButtonAndHeightControls(t *testing.T) {
 	d.ConsumeKey(loom.KeyEvent{Key: "alt-f"})
 	d.ConsumeKey(loom.KeyEvent{Key: "alt-b"})
 	s := draw()
-	if !strings.Contains(s, "╭─ Chat") || !strings.Contains(s, "➔") {
+	if !strings.Contains(s, "╭─") || !strings.Contains(s, "Chat") || !strings.Contains(s, "➔") {
 		t.Fatalf("box frame and send button missing:\n%s", s)
 	}
 	d.ConsumeKey(loom.KeyEvent{Key: "alt-f"})
-	if s := draw(); strings.Contains(s, "╭") || !strings.Contains(s, "── Chat") {
+	if s := draw(); strings.Contains(s, "╭") || !strings.Contains(s, "──") || !strings.Contains(s, "Chat") {
 		t.Fatalf("simple frame missing:\n%s", s)
 	}
 	d.ConsumeKey(loom.KeyEvent{Key: "alt-m"}) // min 2

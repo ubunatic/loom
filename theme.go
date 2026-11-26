@@ -187,7 +187,11 @@ func (t ThemeColors) FrameStyle() FrameStyle {
 func (t ThemeColors) BoxStyle() BoxStyle {
 	normal := Style{FG: t.NormalFG.Color(), BG: t.NormalBG.Color()}
 	border := Style{FG: t.BorderFG.Color(), BG: t.BorderBG.Color()}
-	return BoxStyle{Background: normal, Border: border, Title: border, Footer: normal}
+	title := border
+	if t.BorderFG.Color() == ColorIndex(239) && t.BorderBG.Color() == (Color{}) {
+		title = Style{FG: t.NormalFG.Color(), BG: t.BorderBG.Color(), Dim: true}
+	}
+	return BoxStyle{Background: normal, Border: border, Title: title, Footer: normal}
 }
 
 // TableStyle returns a TableStyle derived from the theme's color roles.

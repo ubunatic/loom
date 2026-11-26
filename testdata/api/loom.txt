@@ -46,6 +46,9 @@ var DebugColor = ColorIndex(242)
     DebugColor is the Color used for debug boundaries. Defaults to a medium grey
     (ColorIndex(242)).
 
+var DefaultBorderStyle = Style{FG: ColorIndex(239)}
+    DefaultBorderStyle is the default style for box borders (FG 239, slim).
+
 var DefaultMaxCols = SpeccedDefaults.Pane.MaxCols
     DefaultMaxCols is the default maximum canvas width loaded from
     SpeccedDefaults.

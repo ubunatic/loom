@@ -33,8 +33,8 @@ func TestTextEntryBoxFrame(t *testing.T) {
 	if got := frameRow(c, 2, 20); !strings.HasPrefix(got, "╰─") || !strings.HasSuffix(got, "─ ok ─╯") {
 		t.Fatalf("bottom = %q", got)
 	}
-	if !c.Get(0, 0).Style.Dim || !c.Get(3, 0).Style.Dim {
-		t.Fatal("border and title default to dim")
+	if c.Get(0, 0).Style != DefaultBorderStyle || !c.Get(3, 0).Style.Dim {
+		t.Fatalf("border = %+v (want %+v), title.Dim = %v (want true)", c.Get(0, 0).Style, DefaultBorderStyle, c.Get(3, 0).Style.Dim)
 	}
 	if row, col := e.Cursor(); row != 1 || col != 6 {
 		t.Fatalf("cursor = %d,%d, want 1,6 (inside the frame)", row, col)
@@ -75,6 +75,16 @@ func TestTextEntryFrameColors(t *testing.T) {
 	}
 	if got := e.frameColor("nonsense"); !got.Dim {
 		t.Fatal("unknown names fall back to dim")
+	}
+	// Default BorderColor uses FG 239 (slim), while default LabelColor stays Dim (SGR 2).
+	def := NewTextEntry(TextEntryOptions{Frame: TextEntryFrame{Style: TextEntryFrameBox, Title: "x"}})
+	dc := NewCanvas(12, 3)
+	def.Draw(dc, Rect{W: 12, H: 3})
+	if got := dc.Get(0, 0).Style; got != DefaultBorderStyle {
+		t.Fatalf("default border style = %+v, want %+v", got, DefaultBorderStyle)
+	}
+	if got := dc.Get(3, 0).Style; !got.Dim {
+		t.Fatalf("default label style = %+v, want Dim=true", got)
 	}
 }
 

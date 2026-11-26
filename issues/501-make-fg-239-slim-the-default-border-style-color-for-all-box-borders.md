@@ -1,6 +1,6 @@
 # 501 — Make FG 239 (slim) the default border style/color for all box borders
 
-**Status**: Open
+**Status**: Closed
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Enhancement
