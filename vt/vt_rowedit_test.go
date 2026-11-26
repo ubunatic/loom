@@ -91,7 +91,7 @@ func TestRowEditing(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			v := NewVT(10, 3)
-			v.Write([]byte(tc.input))
+			mustWrite(t, v, tc.input)
 			screen := v.Screen()
 			if !reflect.DeepEqual(screen, tc.expected) {
 				t.Errorf("expected screen %q, got %q", tc.expected, screen)

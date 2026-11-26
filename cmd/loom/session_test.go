@@ -58,8 +58,8 @@ func TestDaemonAttachGateFromEnv(t *testing.T) {
 			t.Setenv("LOOM_SESSION_WAIT_ATTACH", "")
 			if test.set {
 				t.Setenv("LOOM_SESSION_WAIT_ATTACH", test.value)
-			} else {
-				os.Unsetenv("LOOM_SESSION_WAIT_ATTACH")
+			} else if err := os.Unsetenv("LOOM_SESSION_WAIT_ATTACH"); err != nil {
+				t.Fatal(err)
 			}
 			options := daemonSessionOptions(session.Options{Debug: true})
 			if options.WaitForAttach != test.want {

@@ -39,7 +39,7 @@ func attachSession(ctx context.Context, name string, in io.Reader, out io.Writer
 	if err != nil {
 		return fmt.Errorf("connect to session %q: %w", name, err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	clientCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	cols, rows := 80, 24

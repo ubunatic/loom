@@ -117,12 +117,12 @@ func listenSessionSocket(name string) (net.Listener, error) {
 	listener.(*net.UnixListener).SetUnlinkOnClose(false)
 	info, err := os.Lstat(path)
 	if err != nil {
-		listener.Close()
+		_ = listener.Close()
 		os.Remove(path)
 		return nil, fmt.Errorf("stat session socket: %w", err)
 	}
 	if err := os.Chmod(path, 0o600); err != nil {
-		listener.Close()
+		_ = listener.Close()
 		os.Remove(path)
 		return nil, fmt.Errorf("secure session socket: %w", err)
 	}
@@ -166,7 +166,7 @@ func removeStaleSocket(path string) error {
 	}
 	conn, err := net.DialTimeout("unix", path, 100*time.Millisecond)
 	if err == nil {
-		conn.Close()
+		_ = conn.Close()
 		return fmt.Errorf("session socket is already active: %s", path)
 	}
 	if !errors.Is(err, syscall.ECONNREFUSED) {

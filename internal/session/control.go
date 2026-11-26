@@ -99,7 +99,7 @@ func sessionRequest(name string, request ipcMessage) (ipcMessage, error) {
 	if err != nil {
 		return ipcMessage{}, fmt.Errorf("connect to session %q: %w", name, err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
 	if err := writeMessage(conn, request); err != nil {
 		return ipcMessage{}, err

@@ -166,7 +166,7 @@ func TestIPCListenerRejectsLiveSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	if _, err := listenSessionSocket("live"); err == nil || !strings.Contains(err.Error(), "already active") {
 		t.Fatalf("second listen error = %v, want active socket error", err)
 	}
@@ -198,7 +198,7 @@ func TestIPCListenerRemovesStaleSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer newListener.Close()
+	defer func() { _ = newListener.Close() }()
 	if _, err := os.Lstat(path); err != nil {
 		t.Fatalf("new listener socket missing: %v", err)
 	}
@@ -210,7 +210,7 @@ func TestIPCListenerUsesPrivatePermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	path, _ := sessionSocketPath("private")
 	dirInfo, err := os.Stat(filepath.Dir(path))
 	if err != nil {
@@ -268,10 +268,10 @@ func TestIPCListenerCloseRemovesOnlyItsOwnSocket(t *testing.T) {
 
 	listener2, err := listenSessionSocket("takeover")
 	if err != nil {
-		listener1.Close()
+		_ = listener1.Close()
 		t.Fatal(err)
 	}
-	defer listener2.Close()
+	defer func() { _ = listener2.Close() }()
 
 	// Close the first listener. This should NOT remove listener2's socket.
 	if err := listener1.Close(); err != nil {

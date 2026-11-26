@@ -29,14 +29,15 @@ func TestServerAttachDetachRepaintAndInput(t *testing.T) {
 	t.Cleanup(func() {
 		cancel()
 		select {
-		case <-done:
+		case err := <-done:
+			_ = err
 		case <-time.After(5 * time.Second):
 			t.Error("session server did not stop")
 		}
 	})
 
 	client, handler := attachTestClient(t, server, 80, 24)
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	readServerStatus(t, client)
 	initial := readOutputUntilAll(t, client, "\x1b[2J", "READY")
 	if !strings.Contains(initial, "READY") {
@@ -67,7 +68,7 @@ func TestServerAttachDetachRepaintAndInput(t *testing.T) {
 	}
 
 	client2, _ := attachTestClient(t, server, 80, 24)
-	defer client2.Close()
+	defer func() { _ = client2.Close() }()
 	readServerStatus(t, client2)
 	repaint := readOutputUntilAll(t, client2, "\x1b[2J", "GOT:from-client")
 	if !strings.Contains(repaint, "READY") {
@@ -85,14 +86,15 @@ func TestServerPrefixDDetachesWithoutStoppingChild(t *testing.T) {
 	t.Cleanup(func() {
 		cancel()
 		select {
-		case <-done:
+		case err := <-done:
+			_ = err
 		case <-time.After(5 * time.Second):
 			t.Error("session server did not stop")
 		}
 	})
 
 	client, _ := attachTestClient(t, server, 80, 24)
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	beforeStatus := readServerStatus(t, client)
 	if !strings.Contains(beforeStatus, "PREFIX_READY") {
 		readOutputUntil(t, client, "PREFIX_READY")
@@ -114,7 +116,7 @@ func TestServerClientRelaysInputAndDetaches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	serverDone := make(chan error, 1)
 	go func() {
 		conn, acceptErr := listener.Accept()
@@ -122,7 +124,7 @@ func TestServerClientRelaysInputAndDetaches(t *testing.T) {
 			serverDone <- acceptErr
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		attach, readErr := readMessage(conn)
 		if readErr != nil {
 			serverDone <- readErr
@@ -198,7 +200,8 @@ func TestServeSessionWaitForAttachHoldsChildUntilAttach(t *testing.T) {
 	t.Cleanup(func() {
 		cancel()
 		select {
-		case <-done:
+		case err := <-done:
+			_ = err
 		case <-time.After(5 * time.Second * ptytest.RaceFactor):
 			t.Error("session server did not stop")
 		}
@@ -241,7 +244,7 @@ func TestServeSessionWaitForAttachHoldsChildUntilAttach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	if err := writeMessage(client, ipcMessage{Type: msgAttach, Cols: 80, Rows: 24}); err != nil {
 		t.Fatal(err)
 	}

@@ -129,7 +129,7 @@ func TestStandaloneChoiceClickConfirmPTY(t *testing.T) {
 		cancel()
 		// Join the event loop even when an assertion fails before confirmation.
 		if !joined {
-			<-runDone
+			_ = <-runDone
 		}
 	}()
 	select {

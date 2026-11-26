@@ -33,7 +33,7 @@ func runWidth(out io.Writer, width int) error {
 	if err != nil {
 		return err
 	}
-	defer document.Close()
+	defer func() { _ = document.Close() }()
 	root, cfg, err := loom.BuildWidget(document)
 	if err != nil {
 		return err

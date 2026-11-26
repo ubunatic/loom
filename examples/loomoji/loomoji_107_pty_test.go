@@ -447,7 +447,9 @@ func TestDiffHighlightExcludesFooter(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			terminal := ptytest.NewVT(6, 4)
 			baseline := terminal.Cells()
-			terminal.Write([]byte(tc.output))
+			if _, err := terminal.Write([]byte(tc.output)); err != nil {
+				t.Fatal(err)
+			}
 			x1, y1, x2, y2, found := diffHighlight(baseline, terminal.Cells(), 3)
 			got := [4]int{x1, y1, x2, y2}
 			if found != tc.found || found && got != tc.bounds {

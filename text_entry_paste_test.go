@@ -70,7 +70,9 @@ func TestTextEntryChatPastePreservesDisplay(t *testing.T) {
 			terminal := ptytest.NewVT(44, 10)
 			var out strings.Builder
 			c.Flush(&out, 1)
-			terminal.Write([]byte(out.String()))
+			if _, err := terminal.Write([]byte(out.String())); err != nil {
+				t.Fatal(err)
+			}
 			before := terminal.Cells()
 			result := DispatchPasteEvent(w, PasteEvent{Text: tc.paste})
 			if result.Quit || result.Consumed != (tc.paste != "") {
@@ -88,7 +90,9 @@ func TestTextEntryChatPastePreservesDisplay(t *testing.T) {
 			w.Draw(c, r)
 			out.Reset()
 			c.Flush(&out, 1)
-			terminal.Write([]byte(out.String()))
+			if _, err := terminal.Write([]byte(out.String())); err != nil {
+				t.Fatal(err)
+			}
 			after := terminal.Cells()
 			for y := range after {
 				for x := range after[y] {

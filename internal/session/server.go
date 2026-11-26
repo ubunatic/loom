@@ -231,7 +231,7 @@ func (s *sessionServer) handleClient(conn net.Conn) error {
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	first, err := readMessage(conn)
 	if err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return err
 	}
 	if first.Type == msgStatus {
@@ -267,12 +267,12 @@ func (s *sessionServer) handleClient(conn net.Conn) error {
 	}
 	if first.Type != msgAttach {
 		_ = writeMessage(conn, ipcMessage{Type: msgError, Error: "first session message must be attach"})
-		conn.Close()
+		_ = conn.Close()
 		return errors.New("invalid initial session message")
 	}
 	if err := s.attach(conn, first.Cols, first.Rows); err != nil {
 		_ = writeMessage(conn, ipcMessage{Type: msgError, Error: err.Error()})
-		conn.Close()
+		_ = conn.Close()
 		return err
 	}
 	_ = conn.SetReadDeadline(time.Time{})

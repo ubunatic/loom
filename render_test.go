@@ -19,10 +19,14 @@ func TestCanvasFlushPreservesRightBorderWithAutoWrapDisabled(t *testing.T) {
 			c.Set(width-1, y, loom.Cell{Text: "│"})
 		}
 		vt := loomtest.NewVT(width, 3)
-		vt.Write([]byte("\x1b[?7l"))
+		if _, err := vt.Write([]byte("\x1b[?7l")); err != nil {
+			t.Fatal(err)
+		}
 		var out strings.Builder
 		c.Flush(&out, 1)
-		vt.Write([]byte(out.String()))
+		if _, err := vt.Write([]byte(out.String())); err != nil {
+			t.Fatal(err)
+		}
 		for y := range 3 {
 			if got := vt.Cells()[y][width-1].Rune; got != '│' {
 				t.Fatalf("width %d row %d border = %q", width, y, got)
@@ -41,10 +45,14 @@ func TestCanvasFlushRowPositioning(t *testing.T) {
 	c.Write(0, 0, "ab", loom.Reset)
 	c.Write(0, 1, "xy", loom.Reset)
 	vt := loomtest.NewVT(6, 8)
-	vt.Write([]byte("\x1b[4;1Habove\x1b[5;1Hstale\x1b[6;1Hstale\x1b[7;1Hbelow"))
+	if _, err := vt.Write([]byte("\x1b[4;1Habove\x1b[5;1Hstale\x1b[6;1Hstale\x1b[7;1Hbelow")); err != nil {
+		t.Fatal(err)
+	}
 	var b strings.Builder
 	c.Flush(&b, 5)
-	vt.Write([]byte(b.String()))
+	if _, err := vt.Write([]byte(b.String())); err != nil {
+		t.Fatal(err)
+	}
 	want := []string{"", "", "", "above", "ab", "xy", "below", ""}
 	if got := vt.Screen(); !slices.Equal(got, want) {
 		t.Fatalf("Flush at row 5: screen = %q, want %q", got, want)
@@ -57,8 +65,12 @@ func TestCanvasFlushCursorMove(t *testing.T) {
 	var b strings.Builder
 	c.Flush(&b, 5)
 	vt := loomtest.NewVT(8, 8)
-	vt.Write([]byte("\x1b[?25l"))
-	vt.Write([]byte(b.String()))
+	if _, err := vt.Write([]byte("\x1b[?25l")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vt.Write([]byte(b.String())); err != nil {
+		t.Fatal(err)
+	}
 	if x, y := vt.Cursor(); x != 1 || y != 4 || !vt.CursorVisible {
 		t.Fatalf("cursor = (%d,%d), visible=%v; want (1,4), visible", x, y, vt.CursorVisible)
 	}
@@ -72,7 +84,9 @@ func TestCanvasFlushNoCursorWhenHidden(t *testing.T) {
 	var b strings.Builder
 	c.Flush(&b, 3)
 	vt := loomtest.NewVT(8, 6)
-	vt.Write([]byte(b.String()))
+	if _, err := vt.Write([]byte(b.String())); err != nil {
+		t.Fatal(err)
+	}
 	if vt.CursorVisible {
 		t.Fatal("Flush with no canvas cursor left the terminal cursor visible")
 	}

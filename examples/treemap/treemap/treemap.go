@@ -103,7 +103,7 @@ func runWatch(ctx context.Context, opts Options) error {
 	defer cleanupQuitKey()
 
 	screen := loom.OpenRawScreen(os.Stdout)
-	defer screen.Close()
+	defer func() { _ = screen.Close() }()
 
 	draw := func() error {
 		rows, err := renderOnce(ctx, opts, os.Stderr)

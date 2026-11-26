@@ -430,7 +430,10 @@ func TestFramePTYMouseDragOutsidePane(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = master.WriteString("q")
 		select {
-		case <-done:
+		case err := <-done:
+			if err != nil {
+				t.Errorf("Pane.Run: %v", err)
+			}
 		case <-time.After(3 * time.Second):
 			t.Error("Pane.Run did not stop")
 		}
@@ -989,7 +992,10 @@ func TestPaneRunEscapeThenMouseReadDispatchesBothEvents(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = master.Write([]byte("q"))
 		select {
-		case <-done:
+		case err := <-done:
+			if err != nil {
+				t.Errorf("Pane.Run: %v", err)
+			}
 		case <-time.After(3 * time.Second):
 			t.Error("Pane.Run did not stop")
 		}
@@ -1353,7 +1359,10 @@ func TestPTYBackgroundTickerRuntimeLifecycle(t *testing.T) {
 	defer func() {
 		master.Write([]byte("q")) //nolint:errcheck
 		select {
-		case <-errC:
+		case err := <-errC:
+			if err != nil {
+				t.Errorf("Pane.Run: %v", err)
+			}
 		case <-time.After(3 * time.Second):
 			t.Error("pane did not stop")
 		}
@@ -1685,7 +1694,10 @@ func TestPanePTYCloseRequestVetoThenQuit(t *testing.T) {
 	t.Cleanup(func() {
 		p.Quit()
 		select {
-		case <-done:
+		case err := <-done:
+			if err != nil {
+				t.Errorf("Pane.Run: %v", err)
+			}
 		case <-time.After(3 * time.Second):
 		}
 	})

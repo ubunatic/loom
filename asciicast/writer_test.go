@@ -102,12 +102,12 @@ func TestHeader(t *testing.T) {
 func TestEventLines(t *testing.T) {
 	tests := []struct {
 		name  string
-		steps func(w *Writer, c *fakeClock)
+		steps func(t *testing.T, w *Writer, c *fakeClock)
 		want  []string // event lines, after the header
 	}{
 		{
 			name: "output, marker, resize and exit with exact lines",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(_ *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(1500*time.Millisecond), []byte("hi"))
 				w.Marker("turn 1") // same clock reading as the output: 0.000
 				w.Resize(c.at(2000*time.Millisecond), 100, 30)
@@ -127,14 +127,14 @@ func TestEventLines(t *testing.T) {
 		},
 		{
 			name: "empty marker label",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(_ *testing.T, w *Writer, c *fakeClock) {
 				w.Marker("")
 			},
 			want: []string{`[0.000,"m",""]`},
 		},
 		{
 			name: "negative interval is clamped to 0 and the clock keeps moving forward",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(_ *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(5*time.Second), []byte("a"))
 				w.Output(c.at(4*time.Second), []byte("b"))
 				w.Output(c.at(6*time.Second), []byte("c"))
@@ -147,7 +147,7 @@ func TestEventLines(t *testing.T) {
 		},
 		{
 			name: "empty output records nothing and does not move the clock",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(_ *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(time.Second), nil)
 				w.Output(c.at(2*time.Second), []byte("x"))
 			},
@@ -155,7 +155,7 @@ func TestEventLines(t *testing.T) {
 		},
 		{
 			name: "exit is written once",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(_ *testing.T, w *Writer, c *fakeClock) {
 				w.Exit(0) // at t0 + 0s
 				w.Exit(1)
 			},
@@ -163,9 +163,11 @@ func TestEventLines(t *testing.T) {
 		},
 		{
 			name: "nothing is written after Close",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(t *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(time.Second), []byte("a"))
-				w.Close()
+				if err := w.Close(); err != nil {
+					t.Fatal(err)
+				}
 				w.Output(c.at(2*time.Second), []byte("b"))
 				w.Marker("m")
 				w.Exit(0)
@@ -178,7 +180,7 @@ func TestEventLines(t *testing.T) {
 			clk := newFakeClock()
 			var buf bytes.Buffer
 			w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
-			tt.steps(w, clk)
+			tt.steps(t, w, clk)
 			if got, want := buf.String(), lines(append([]string{hdrPlain}, tt.want...)...); got != want {
 				t.Errorf("output:\n got %q\nwant %q", got, want)
 			}
@@ -296,28 +298,32 @@ func TestUTF8CarryJoinsSplitRunes(t *testing.T) {
 func TestUTF8TailFlushedByCloseAndExit(t *testing.T) {
 	tests := []struct {
 		name  string
-		steps func(w *Writer, c *fakeClock)
+		steps func(t *testing.T, w *Writer, c *fakeClock)
 		want  []string
 	}{
 		{
 			name: "one byte tail at Close",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(t *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(0), []byte("\xc3"))
-				w.Close()
+				if err := w.Close(); err != nil {
+					t.Fatal(err)
+				}
 			},
 			want: []string{`[0.000,"o","�"]`},
 		},
 		{
 			name: "two byte tail at Close gives one U+FFFD per byte",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(t *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(0), []byte("\xe2\x82"))
-				w.Close()
+				if err := w.Close(); err != nil {
+					t.Fatal(err)
+				}
 			},
 			want: []string{`[0.000,"o","��"]`},
 		},
 		{
 			name: "tail flushed by Exit before the exit event",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(_ *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(time.Second), []byte("\xf0")) // held: no event, no clock move
 				w.Exit(0)                                   // same clock reading as the output
 			},
@@ -329,7 +335,7 @@ func TestUTF8TailFlushedByCloseAndExit(t *testing.T) {
 			clk := newFakeClock()
 			var buf bytes.Buffer
 			w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
-			tt.steps(w, clk)
+			tt.steps(t, w, clk)
 			if got, want := buf.String(), lines(append([]string{hdrPlain}, tt.want...)...); got != want {
 				t.Errorf("output:\n got %q\nwant %q", got, want)
 			}
@@ -342,12 +348,12 @@ func TestUTF8TailFlushedByCloseAndExit(t *testing.T) {
 func TestHeldTailKeepsOrderAndTime(t *testing.T) {
 	tests := []struct {
 		name  string
-		steps func(w *Writer, c *fakeClock)
+		steps func(t *testing.T, w *Writer, c *fakeClock)
 		want  []string
 	}{
 		{
 			name: "emoji completed later is stamped with the first half",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(_ *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(time.Second), []byte("\xf0\x9f"))
 				w.Output(c.at(2*time.Second), []byte("\x98\x80"))
 				w.Marker("m") // the clock reads 2s
@@ -356,7 +362,7 @@ func TestHeldTailKeepsOrderAndTime(t *testing.T) {
 		},
 		{
 			name: "resize flushes the tail at its own time first",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(_ *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(500*time.Millisecond), []byte("a\xe2\x82"))
 				w.Resize(c.at(time.Second), 100, 30)
 			},
@@ -364,7 +370,7 @@ func TestHeldTailKeepsOrderAndTime(t *testing.T) {
 		},
 		{
 			name: "marker flushes the tail at its own time first",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(_ *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(500*time.Millisecond), []byte("\xe2\x82"))
 				c.at(time.Second)
 				w.Marker("x")
@@ -373,7 +379,7 @@ func TestHeldTailKeepsOrderAndTime(t *testing.T) {
 		},
 		{
 			name: "exit flushes the tail at its own time, then exits",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(_ *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(500*time.Millisecond), []byte("\xe2\x82"))
 				c.at(time.Second)
 				w.Exit(3)
@@ -382,10 +388,12 @@ func TestHeldTailKeepsOrderAndTime(t *testing.T) {
 		},
 		{
 			name: "close flushes the tail at its own time, not at the close time",
-			steps: func(w *Writer, c *fakeClock) {
+			steps: func(t *testing.T, w *Writer, c *fakeClock) {
 				w.Output(c.at(500*time.Millisecond), []byte("\xe2\x82"))
 				c.at(time.Second)
-				w.Close()
+				if err := w.Close(); err != nil {
+					t.Fatal(err)
+				}
 			},
 			want: []string{`[0.500,"o","��"]`},
 		},
@@ -395,7 +403,7 @@ func TestHeldTailKeepsOrderAndTime(t *testing.T) {
 			clk := newFakeClock()
 			var buf bytes.Buffer
 			w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
-			tt.steps(w, clk)
+			tt.steps(t, w, clk)
 			if got, want := buf.String(), lines(append([]string{hdrPlain}, tt.want...)...); got != want {
 				t.Errorf("output:\n got %q\nwant %q", got, want)
 			}
@@ -469,7 +477,9 @@ func TestOutputAfterCloseHoldsNothing(t *testing.T) {
 	var buf bytes.Buffer
 	w := newWriter(&buf, Header{Cols: 80, Rows: 24}, clk.Now)
 	w.Output(clk.at(0), []byte("a"))
-	w.Close()
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
 	before := buf.String()
 	w.Output(clk.at(time.Second), []byte("\xf0\x9f")) // a partial sequence
 	if got := buf.String(); got != before {

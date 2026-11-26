@@ -18,7 +18,9 @@ func FuzzVTWrite(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, b []byte, split int) {
 		term1 := NewVT(80, 24)
-		term1.Write(b)
+		if _, err := term1.Write(b); err != nil {
+			t.Fatal(err)
+		}
 
 		screen1 := term1.Screen()
 		cursorX1, cursorY1 := term1.Cursor()
@@ -35,8 +37,12 @@ func FuzzVTWrite(f *testing.F) {
 		}
 
 		term2 := NewVT(80, 24)
-		term2.Write(b[:split])
-		term2.Write(b[split:])
+		if _, err := term2.Write(b[:split]); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := term2.Write(b[split:]); err != nil {
+			t.Fatal(err)
+		}
 
 		screen2 := term2.Screen()
 		cursorX2, cursorY2 := term2.Cursor()

@@ -67,9 +67,10 @@ func RecordCommand(ctx context.Context, out io.Writer, delay time.Duration, comm
 	select {
 	case <-ctx.Done():
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
-		<-done
+		_ = <-done
 		return ctx.Err()
-	case <-done:
+	case err := <-done:
+		_ = err
 		<-dataDone
 		dataMu.Lock()
 		snapshot = append([]byte(nil), data...)
@@ -82,7 +83,7 @@ func RecordCommand(ctx context.Context, out io.Writer, delay time.Duration, comm
 		if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM); err != nil && err != syscall.ESRCH {
 			return fmt.Errorf("ansiviewer: stop recording command: %w", err)
 		}
-		<-done
+		_ = <-done
 	}
 	_ = master.Close()
 	<-dataDone

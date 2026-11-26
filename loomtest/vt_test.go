@@ -10,11 +10,11 @@ import (
 
 func TestVTNoWrapKeepsCursorOnRightmostCell(t *testing.T) {
 	v := NewVT(3, 1)
-	v.Write([]byte("\x1b[?7lab│"))
+	mustWriteVT(t, v, "\x1b[?7lab│")
 	if x, _ := v.Cursor(); x != 2 {
 		t.Fatalf("no-wrap cursor = %d, want last column 2", x)
 	}
-	v.Write([]byte("\x1b[K"))
+	mustWriteVT(t, v, "\x1b[K")
 	if got := v.Screen()[0]; got != "ab" {
 		t.Fatalf("EL at right edge = %q, want border erased", got)
 	}

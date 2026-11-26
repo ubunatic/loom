@@ -208,8 +208,12 @@ func TestTerminalCommands(t *testing.T) {
 func TestFileBrowserNavigation(t *testing.T) {
 	app := NewApp()
 	tmpDir := t.TempDir()
-	os.WriteFile(filepath.Join(tmpDir, "f1.txt"), []byte("file 1"), 0644)
-	os.WriteFile(filepath.Join(tmpDir, "f2.txt"), []byte("file 2"), 0644)
+	if err := os.WriteFile(filepath.Join(tmpDir, "f1.txt"), []byte("file 1"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "f2.txt"), []byte("file 2"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	fb := newFileBrowser(tmpDir, app)
 	if len(fb.files) != 2 {
@@ -233,7 +237,9 @@ func TestFileBrowserNavigation(t *testing.T) {
 
 	// Backspace navigates to parent directory without quitting
 	subDir := filepath.Join(tmpDir, "sub")
-	os.Mkdir(subDir, 0755)
+	if err := os.Mkdir(subDir, 0755); err != nil {
+		t.Fatal(err)
+	}
 	fb2 := newFileBrowser(subDir, app)
 	if fb2.dir != subDir {
 		t.Fatalf("fb2.dir = %q, want %q", fb2.dir, subDir)

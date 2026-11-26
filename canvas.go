@@ -584,7 +584,7 @@ func (c *Canvas) FlushWithConfig(out interface{ WriteString(string) (int, error)
 		sink.WriteString("\x1b[?2026h") //nolint:errcheck
 	}
 	for y := 0; y < c.rows; y++ {
-		sink.WriteString(fmt.Sprintf("\x1b[%d;1H", startRow+y)) // move to row //nolint:errcheck
+		_, _ = sink.WriteString(fmt.Sprintf("\x1b[%d;1H", startRow+y)) // move to row
 		if cfg.RowClear {
 			// With DECAWM disabled, writing the rightmost cell leaves the
 			// cursor on that cell. EL after drawing would erase the border.

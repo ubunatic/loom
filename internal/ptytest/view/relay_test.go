@@ -108,7 +108,9 @@ func TestRelayDuplexAndEINTR(t *testing.T) {
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, unix.SIGUSR1)
 
-	unix.Kill(unix.Getpid(), unix.SIGUSR1)
+	if err := unix.Kill(unix.Getpid(), unix.SIGUSR1); err != nil {
+		t.Fatal(err)
+	}
 
 	// Wait for signal delivery via channel
 	select {

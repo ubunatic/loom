@@ -20,13 +20,19 @@ func TestSplitEveryByteMatchesWholeWrite(t *testing.T) {
 	}
 	for name, s := range streams {
 		whole := NewVT(5, 3)
-		whole.Write([]byte(s))
+		if _, err := whole.Write([]byte(s)); err != nil {
+			t.Fatal(err)
+		}
 		ws := whole.Screen()
 		wx, wy := whole.Cursor()
 		for i := 1; i < len(s); i++ {
 			v := NewVT(5, 3)
-			v.Write([]byte(s[:i]))
-			v.Write([]byte(s[i:]))
+			if _, err := v.Write([]byte(s[:i])); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := v.Write([]byte(s[i:])); err != nil {
+				t.Fatal(err)
+			}
 			x, y := v.Cursor()
 			got := v.Screen()
 			same := x == wx && y == wy
@@ -39,7 +45,9 @@ func TestSplitEveryByteMatchesWholeWrite(t *testing.T) {
 		}
 		v := NewVT(5, 3)
 		for i := 0; i < len(s); i++ {
-			v.Write([]byte{s[i]})
+			if _, err := v.Write([]byte{s[i]}); err != nil {
+				t.Fatal(err)
+			}
 		}
 		x, y := v.Cursor()
 		got := v.Screen()

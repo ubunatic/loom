@@ -99,7 +99,7 @@ func TestSnapshotRenderingIdempotency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer document.Close()
+	defer func() { _ = document.Close() }()
 	root, _, err := loom.BuildWidget(document)
 	if err != nil {
 		t.Fatal(err)

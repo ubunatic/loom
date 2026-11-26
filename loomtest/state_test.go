@@ -8,20 +8,27 @@ import (
 	"testing"
 )
 
+func mustWriteVT(t *testing.T, v *VT, data string) {
+	t.Helper()
+	if _, err := v.Write([]byte(data)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestAlternateScreenRestoresGridCursorAndPen(t *testing.T) {
 	v := NewVT(8, 3)
-	v.Write([]byte("\x1b[1;31mhome\x1b[2;3H"))
+	mustWriteVT(t, v, "\x1b[1;31mhome\x1b[2;3H")
 	original := v.Cells()
 	pen := v.Pen()
-	v.Write([]byte("\x1b[?1049h"))
+	mustWriteVT(t, v, "\x1b[?1049h")
 	if !v.AltScreen() || !slices.Equal(v.Screen(), []string{"", "", ""}) {
 		t.Fatalf("alternate screen not blank: %q, alt=%v", v.Screen(), v.AltScreen())
 	}
-	v.Write([]byte("\x1b[32mapp\x1b[?1049h")) // Repeated enable must preserve the active screen.
+	mustWriteVT(t, v, "\x1b[32mapp\x1b[?1049h") // Repeated enable must preserve the active screen.
 	if v.Screen()[0] != "app" {
 		t.Fatalf("repeated enable cleared screen: %q", v.Screen())
 	}
-	v.Write([]byte("\x1b[?1049l\x1b[?1049l"))
+	mustWriteVT(t, v, "\x1b[?1049l\x1b[?1049l")
 	if v.AltScreen() || v.Pen() != pen {
 		t.Fatalf("restore: alt=%v, pen=%v", v.AltScreen(), v.Pen())
 	}
@@ -33,7 +40,7 @@ func TestAlternateScreenRestoresGridCursorAndPen(t *testing.T) {
 			t.Fatalf("restored row %d = %v, want %v", y, v.Cells()[y], original[y])
 		}
 	}
-	v.Write([]byte("!"))
+	mustWriteVT(t, v, "!")
 	if c := v.Cell(2, 1); c.Rune != '!' || c.Style != pen {
 		t.Fatalf("restored writing = %v", c)
 	}
@@ -41,12 +48,12 @@ func TestAlternateScreenRestoresGridCursorAndPen(t *testing.T) {
 
 func TestResizeBothScreens(t *testing.T) {
 	v := NewVT(8, 3)
-	v.Write([]byte("home\x1b[3;8H\x1b[?1049happ"))
+	mustWriteVT(t, v, "home\x1b[3;8H\x1b[?1049happ")
 	v.Resize(5, 2)
 	if v.Screen()[0] != "app" {
 		t.Fatalf("resized alternate screen = %q", v.Screen())
 	}
-	v.Write([]byte("\x1b[?1049l"))
+	mustWriteVT(t, v, "\x1b[?1049l")
 	if !slices.Equal(v.Screen(), []string{"home", ""}) {
 		t.Fatalf("resized main = %q", v.Screen())
 	}
@@ -63,8 +70,8 @@ func TestSplitANSIAndUTF8Stream(t *testing.T) {
 	const stream = "\x1b[?1049h\x1b[2;3H\x1b[1;38;2;10;20;30m界!\x1b[?7;25l\x1b[?2026l"
 	for split := 0; split <= len(stream); split++ {
 		v := NewVT(8, 3)
-		v.Write([]byte(stream[:split]))
-		v.Write([]byte(stream[split:]))
+		mustWriteVT(t, v, stream[:split])
+		mustWriteVT(t, v, stream[split:])
 		want := Style{Bold: true, FG: ColorRGB(10, 20, 30)}
 		if c := v.Cell(2, 1); c.Rune != '界' || c.Style != want {
 			t.Fatalf("split %d: wide cell = %v", split, c)
@@ -87,8 +94,8 @@ func TestControlStringsNeverAppearOnScreen(t *testing.T) {
 	} {
 		for split := 0; split <= len(control); split++ {
 			v := NewVT(8, 1)
-			v.Write([]byte("a" + control[:split]))
-			v.Write([]byte(control[split:] + "b"))
+			mustWriteVT(t, v, "a"+control[:split])
+			mustWriteVT(t, v, control[split:]+"b")
 			if got := v.Text(); got != "ab" {
 				t.Fatalf("control %q split %d: %q", control, split, got)
 			}
@@ -98,11 +105,11 @@ func TestControlStringsNeverAppearOnScreen(t *testing.T) {
 
 func TestCursorControlsAndDefaultParameters(t *testing.T) {
 	v := NewVT(12, 4)
-	v.Write([]byte("\x1b[;5HX\x1b[2d\x1b[3G\x1b[31m\x1b7\x1b[3;9H\x1b[32m\x1b8!"))
+	mustWriteVT(t, v, "\x1b[;5HX\x1b[2d\x1b[3G\x1b[31m\x1b7\x1b[3;9H\x1b[32m\x1b8!")
 	if v.Cell(4, 0).Rune != 'X' || v.Cell(2, 1).Rune != '!' || v.Cell(2, 1).Style.FG != ColorIndex(1) {
 		t.Fatalf("saved cursor/pen: %q", v.Screen())
 	}
-	v.Write([]byte("\r012\bX\tZ"))
+	mustWriteVT(t, v, "\r012\bX\tZ")
 	if got := v.Screen()[1]; got != "01X     Z" {
 		t.Fatalf("CR/BS/tab = %q", got)
 	}
@@ -110,11 +117,11 @@ func TestCursorControlsAndDefaultParameters(t *testing.T) {
 
 func TestSnapshotsAreIndependent(t *testing.T) {
 	v := NewVT(3, 1)
-	v.Write([]byte("a\x1b[?2026l"))
+	mustWriteVT(t, v, "a\x1b[?2026l")
 	grid, frames := v.Cells(), v.FrameCells()
 	grid[0][0].Rune = 'x'
 	frames[0][0][0].Rune = 'y'
-	v.Write([]byte("\rZ"))
+	mustWriteVT(t, v, "\rZ")
 	if v.Cell(0, 0).Rune != 'Z' || v.CellFrames[0][0][0].Rune != 'a' {
 		t.Fatal("snapshots alias live or historical cells")
 	}
@@ -122,7 +129,7 @@ func TestSnapshotsAreIndependent(t *testing.T) {
 
 func TestNonPositiveDimensions(t *testing.T) {
 	v := NewVT(0, -1)
-	v.Write([]byte("x"))
+	mustWriteVT(t, v, "x")
 	v.Resize(-2, 0)
 	if v.Cols != 1 || v.Rows != 1 || v.Text() != "x" {
 		t.Fatalf("minimum grid = %dx%d %q", v.Cols, v.Rows, v.Text())
