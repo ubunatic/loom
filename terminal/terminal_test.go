@@ -59,11 +59,9 @@ func TestRestoreWritesSequencesAndIsIdempotent(t *testing.T) {
 	var buf bytes.Buffer
 	state := &term.State{} // dummy state
 
-	// Restore with dummy fd -1 (drain/term.Restore will fail or no-op, but sequences written)
-	err := terminal.Restore(-1, state, &buf, true)
-	if err == nil {
-		// If on a mock/pipe fd, Restore might return error from term.Restore or nil
-	}
+	// Restore with dummy fd -1 (drain/term.Restore will fail or no-op, but sequences written).
+	// If on a mock/pipe fd, Restore might return error from term.Restore or nil.
+	_ = terminal.Restore(-1, state, &buf, true)
 
 	output := buf.String()
 	if !strings.Contains(output, "\x1b[?1006l") {

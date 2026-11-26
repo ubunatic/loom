@@ -779,8 +779,7 @@ func (app *AnsiEditApp) handleCanvasKey(e loom.KeyEvent) bool {
 		return true
 	default:
 		if e.Text != "" {
-			rs := []rune(e.Text)
-			for _, r := range rs {
+			for _, r := range e.Text {
 				if r >= 32 {
 					app.buffer.PutChar(
 						app.cursorX, app.cursorY,

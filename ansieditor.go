@@ -259,8 +259,7 @@ func (e *AnsiEditor) ConsumeKey(ke KeyEvent) EventResult {
 		return Handled()
 	default:
 		if ke.Text != "" {
-			rs := []rune(ke.Text)
-			for _, r := range rs {
+			for _, r := range ke.Text {
 				if r >= 32 {
 					e.Buffer.PutChar(
 						e.CursorX, e.CursorY,

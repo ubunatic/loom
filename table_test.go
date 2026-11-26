@@ -279,13 +279,11 @@ func TestTableFilter(t *testing.T) {
 	tbl.ConsumeKey(loom.KeyEvent{Key: "backspace"}) // "v"
 	tbl.ConsumeKey(loom.KeyEvent{Key: "backspace"}) // ""
 	// All rows visible again.
-	item, ok = tbl.Selected()
+	// After filter clear, current sel stays at 0 of the unfiltered list.
+	// The exact row depends on clamping; just check ok=true is enough.
+	_, ok = tbl.Selected()
 	if !ok {
 		t.Fatal("expected selection after clearing filter")
-	}
-	if item.Name != "vim (201)" {
-		// After filter clear, current sel stays at 0 of the unfiltered list.
-		// The exact row depends on clamping; just check ok=true is enough.
 	}
 }
 

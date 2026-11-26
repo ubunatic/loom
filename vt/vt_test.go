@@ -150,7 +150,7 @@ func TestVTComplexStreamChunkBoundaries(t *testing.T) {
 				t.Fatalf("chunk size %d changed terminal state", size)
 			}
 			for _, row := range got.Screen() {
-				if strings.ContainsAny(row, "\x1b\x07\x18\x1a\x9c") {
+				if strings.ContainsAny(row, "\x1b\x07\x18\x1a\u009c") {
 					t.Fatalf("control character leaked into screen: %q", row)
 				}
 			}
