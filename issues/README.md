@@ -84,4 +84,10 @@ upkeep.
 | 498 | [498-textentry-consumekey-eats-tab-when-placeholder-is-set-and-empty.md](498-textentry-consumekey-eats-tab-when-placeholder-is-set-and-empty.md) | TextEntry.ConsumeKey eats Tab when Placeholder is set and empty | Open |
 | 499 | [499-measure-indic-conjuncts-split-into-two-clusters-follow-current-uax-29-segmentation.md](499-measure-indic-conjuncts-split-into-two-clusters-follow-current-uax-29-segmentation.md) | measure: Indic conjuncts split into two clusters, follow current UAX 29 segmentation | Open |
 | 500 | [500-searchbar-clip-query-add-caret-navigation-and-make-cmdbar-optional.md](500-searchbar-clip-query-add-caret-navigation-and-make-cmdbar-optional.md) | SearchBar: clip query, add caret navigation, and make cmdBar optional | Open |
+| 502 | [502-lint-fix-5-staticcheck-diagnostics.md](502-lint-fix-5-staticcheck-diagnostics.md) | lint: fix 5 staticcheck diagnostics | Open |
+| 503 | [503-lint-fix-14-ineffassign-diagnostics.md](503-lint-fix-14-ineffassign-diagnostics.md) | lint: fix 14 ineffassign diagnostics | Open |
+| 504 | [504-lint-fix-41-errcheck-diagnostics.md](504-lint-fix-41-errcheck-diagnostics.md) | lint: fix 41 errcheck diagnostics | Open |
+| 505 | [505-lint-audit-24-unused-symbols-reported-by-golangci-lint.md](505-lint-audit-24-unused-symbols-reported-by-golangci-lint.md) | lint: audit 24 unused symbols reported by golangci-lint | Open |
+| 506 | [506-session-testservesessioninteractiveshellclose-and-testsessiondetachprefixdandreattach-flake-under-full-suite-load.md](506-session-testservesessioninteractiveshellclose-and-testsessiondetachprefixdandreattach-flake-under-full-suite-load.md) | session: TestServeSessionInteractiveShellClose and TestSessionDetachPrefixDAndReattach flake under full-suite load | Open |
+| 507 | [507-epic-reconcile-spec-orphan-keys-and-unspecced-constants.md](507-epic-reconcile-spec-orphan-keys-and-unspecced-constants.md) | Epic: reconcile spec orphan keys and unspecced constants | Open |
 <!-- harnez:end issues-active-index -->
