@@ -60,6 +60,12 @@ fixed by 278's `HintBar`), 243 (cell background, M1 to M4, last `c588df6`),
 `make test-q1` runs), 098 (superseded by 233), 177 to 179 (consumed by 180),
 and 048 (width model specced 2026-09-24; the DE flag finding no longer reproduces).
 
+## Round note (2026-11-28)
+
+- Fixed: `asciicast` writer wrote invalid UTF-8 as the `\ufffd` escape; it now writes the literal U+FFFD (bd759805), matching its tests. `gokay check --all`: fmt, vet and tests pass; the lint step cannot run in the taia sandbox (snap-confine denial), reported to the gokay worker.
+- Open P1s: [090](../issues/090-support-image-backed-app-backgrounds-and-background-theme-switching.md) (needs the `cati` dependency and a `go.mod` change: owner's call) and [095](../issues/095-add-human-observable-pty-test-view-mode-and-feedback-flow.md) (M1 view package in `internal/ptytest/view/` is present and tested; M2, the feedback flow and a live human check remain). The advisor chose NONE for this round.
+- No stale ticket was closed this round: none was re-checked against live code.
+
 ## What moved since the last pass
 
 - **The current sprint is a cleanup sprint** (user decision 2026-10-06): fix verified bugs and bring the repo into better shape before new features. Every ticket in it was re-checked against the code on 2026-10-06; re-check again before starting work on any older ticket.
