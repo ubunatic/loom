@@ -90,3 +90,11 @@ Live checks for the owner: run `make canary-095` in a real terminal, type a key 
 child should echo it back), compare `stty -a` before and after, press Ctrl-C (must stop
 the app, restore the terminal, and interrupt the test child), and check `ls /dev/pts` for
 leaked fds.
+
+### Progress (2026-11-28)
+Verified, no code changed: `go test -count=1` and `go test -race -count=1
+./internal/ptytest/view/...` both pass. M1.1-M1.3 (`frame.go`, `relay.go`, `attach.go`,
+each with a `_test.go`) are in the tree, landed in b8007fa1, fixed in 046638cd,
+4c35c139 and 43c5f13a (d724ef0a only handled lint errors). The three gaps listed under
+2026-11-11 are still open (SIGINT restore test, `Relay.Run` drain on observer EOF,
+`docs/design/095-view-layout.ansi` sketch check); none were filled.
