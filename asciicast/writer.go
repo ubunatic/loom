@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -237,7 +238,21 @@ func (w *Writer) emit(t time.Time, code, data string) {
 	if w.closed || w.err != nil {
 		return
 	}
-	w.writeLine([]any{json.RawMessage(w.interval(t)), code, data})
+	w.writeLine([]any{json.RawMessage(w.interval(t)), code, validUTF8(data)})
+}
+
+// validUTF8 replaces every invalid byte with one U+FFFD character. json.Encoder
+// would write that as the six-byte escape \ufffd instead; the recording keeps
+// the character itself.
+func validUTF8(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		b.WriteRune(r) // ranging a string yields U+FFFD per invalid byte
+	}
+	return b.String()
 }
 
 // writeLine encodes v as one JSON line and writes it with a single Write call.
