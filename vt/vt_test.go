@@ -551,7 +551,7 @@ func TestVTWideOverwrite(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			v := NewVT(4, 1)
-			v.Write([]byte(tc.in))
+			_, _ = v.Write([]byte(tc.in))
 			got := v.Screen()
 			if len(got) != 1 || got[0] != tc.want[0] {
 				t.Errorf("got %q, want %q", got, tc.want)

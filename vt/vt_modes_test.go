@@ -13,13 +13,13 @@ func TestVTModeTracking(t *testing.T) {
 	v := vt.NewVT(80, 24)
 
 	// Mouse 1000 + 1006 SGR
-	v.Write([]byte("\x1b[?1000h\x1b[?1006h"))
+	_, _ = v.Write([]byte("\x1b[?1000h\x1b[?1006h"))
 	if v.MouseMode != 1000 || !v.MouseSGR {
 		t.Fatalf("expected MouseMode=1000 and MouseSGR=true, got %d, %v", v.MouseMode, v.MouseSGR)
 	}
 
 	// Focus 1004
-	v.Write([]byte("\x1b[?1004h"))
+	_, _ = v.Write([]byte("\x1b[?1004h"))
 	if !v.FocusEvents {
 		t.Fatalf("expected FocusEvents=true")
 	}
