@@ -89,4 +89,5 @@ upkeep.
 | 506 | [506-session-testservesessioninteractiveshellclose-and-testsessiondetachprefixdandreattach-flake-under-full-suite-load.md](506-session-testservesessioninteractiveshellclose-and-testsessiondetachprefixdandreattach-flake-under-full-suite-load.md) | session: TestServeSessionInteractiveShellClose and TestSessionDetachPrefixDAndReattach flake under full-suite load | Open |
 | 507 | [507-epic-reconcile-spec-orphan-keys-and-unspecced-constants.md](507-epic-reconcile-spec-orphan-keys-and-unspecced-constants.md) | Epic: reconcile spec orphan keys and unspecced constants | Open |
 | 508 | [508-fix-4-container-test-race-failures-in-clipboard-and-session-screenshot-tests.md](508-fix-4-container-test-race-failures-in-clipboard-and-session-screenshot-tests.md) | Fix 4 container-test -race failures in clipboard and session screenshot tests | Open |
+| 512 | [512-measure-probe-or-handle-terminal-dependent-width-for-u-2630-and-similar-glyphs.md](512-measure-probe-or-handle-terminal-dependent-width-for-u-2630-and-similar-glyphs.md) | measure: probe or handle terminal-dependent width for U+2630 and similar glyphs | Open |
 <!-- harnez:end issues-active-index -->
