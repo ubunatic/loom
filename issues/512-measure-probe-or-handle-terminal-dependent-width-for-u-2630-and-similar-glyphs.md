@@ -25,10 +25,11 @@ Currently `measure.RuneWidth` (`measure/measure.go:303-319`) falls through to wi
 
 ## Decision
 Follow the existing `DetectZWJMode` (`measure/zwj.go`) and `DetectVS16RenderPath` (`measure/vs16.go`) pattern without changing any existing exported signatures:
-- Add a startup probe in `measure/` (e.g. `DetectU2630Width(input, output *os.File, timeout time.Duration)` or `DetectGlyphWidths`) that writes `☰` (`\u2630`) + `\x1b[6n` via `readProbeCursor`, stores the probed width (`1` or `2`, default `1` when unprobed/non-TTY/error) in an `atomic.Int32` (with `Reset...` helper for tests), and never runs in `init()`.
-- Wire the probe into `pane_run.go` right next to `DetectZWJMode` and `DetectVS16RenderPath`.
-- Check the probed `U+2630` atomic width in `measure.RuneWidth` (and ensure `GraphemeWidth`/`StringWidth` honor it) before the default `return 1`.
-- Add unit tests in `measure/` following `vs16_test.go` (mocked CPR cursor advance 1 vs 2 + `RuneWidth`/`StringWidth` assertions + `t.Cleanup` reset). If exported symbols are added to `measure`, update `testdata/api/` if an API snapshot test enforces it.
+- Add a startup probe in `measure/` (`DetectU2630Width(input, output *os.File, row int)`) that writes `☰` (`\u2630`) + `\x1b[6n` via `readProbeCursor`, stores the probed width (`1` or `2`, default `1` when unprobed/non-TTY/error) in an `atomic.Int32`, and never runs in `init()`.
+- Support `LOOM_U2630_WIDTH` (`1` or `2`, matching `LOOM_ZWJ` in `DetectZWJMode`) so `DetectU2630Width` skips the CPR probe when pinned, and pin `LOOM_U2630_WIDTH=1` in `pinTerminalProbes` and `openPTYWithCookedState` so PTY tests do not block 200ms or consume test input.
+- Wire `DetectU2630Width` into `pane_run.go` right next to `DetectZWJMode` and `DetectVS16RenderPath`.
+- Check the probed `U+2630` atomic width in `measure.RuneWidth` before the default `return 1`.
+- Add unit tests in `measure/` following `vs16_test.go` (mocked CPR cursor advance 1 vs 2 + `RuneWidth`/`ClusterWidth`/`StringWidth` assertions + `LOOM_U2630_WIDTH` override + `t.Cleanup` reset) and update `testdata/api/measure.txt`.
 
 ## Pre-Work / Required Refinements (M1)
 `dev-512` wrote `measure/u2630.go`, `measure/u2630_test.go`, `measure/measure.go`, and `pane_run.go` cleanly, but did not commit because `/tmp/test-q1-512.log` failed on:
