@@ -4,8 +4,10 @@
 package loom
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
+	"slices"
 )
 
 // FilePickerMode controls which entries a FilePicker can select.
@@ -122,6 +124,7 @@ func (p *FilePicker) open(path, selectName string) error {
 	if err != nil {
 		return fmt.Errorf("loom: open file picker directory: %w", err)
 	}
+	slices.SortStableFunc(dir.Entries, compareFilePickerEntries)
 	entries := make([]FileEntry, 0, len(dir.Entries))
 	items := make([]Item, 0, len(dir.Entries))
 	byName := make(map[string]FileEntry)
@@ -157,6 +160,26 @@ func (p *FilePicker) open(path, selectName string) error {
 		p.list.SelectIndex(1)
 	}
 	return nil
+}
+
+// compareFilePickerEntries lists the parent entry first, then directories, then
+// all other entries; each group is ordered by byte-wise name.
+func compareFilePickerEntries(a, b FileEntry) int {
+	if rank := filePickerRank(a) - filePickerRank(b); rank != 0 {
+		return rank
+	}
+	return cmp.Compare(a.Name, b.Name)
+}
+
+func filePickerRank(entry FileEntry) int {
+	switch {
+	case entry.IsParent:
+		return 0
+	case entry.Kind == FileKindDirectory:
+		return 1
+	default:
+		return 2
+	}
 }
 
 func (p *FilePicker) matches(name string) bool {

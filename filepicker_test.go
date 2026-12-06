@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -24,7 +25,7 @@ func TestFilePickerNavigatesFiltersAndSelects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := picker.Entries(); len(got) != 3 || got[0].Name != ".." || got[1].Name != "a.go" || got[2].Name != "child" {
+	if got := picker.Entries(); len(got) != 3 || got[0].Name != ".." || got[1].Name != "child" || got[2].Name != "a.go" {
 		t.Fatalf("filtered entries = %#v", got)
 	}
 	picker.ConsumeKey(KeyEvent{Text: "ag"})
@@ -33,7 +34,7 @@ func TestFilePickerNavigatesFiltersAndSelects(t *testing.T) {
 	}
 	picker.ConsumeKey(KeyEvent{Key: "backspace"})
 	picker.ConsumeKey(KeyEvent{Key: "backspace"})
-	picker.List().SelectIndex(2)
+	picker.List().SelectIndex(1)
 	picker.ConsumeKey(KeyEvent{Key: "enter"})
 	if picker.Directory().Path != child {
 		t.Fatalf("directory = %q, want %q", picker.Directory().Path, child)
@@ -42,10 +43,65 @@ func TestFilePickerNavigatesFiltersAndSelects(t *testing.T) {
 	if picker.Directory().Path != root {
 		t.Fatalf("directory after parent = %q", picker.Directory().Path)
 	}
-	picker.List().SelectIndex(1)
+	if got, ok := picker.Selected(); !ok || got.Name != "child" {
+		t.Fatalf("selection after parent = %#v, %v; want child", got, ok)
+	}
+	picker.List().SelectIndex(2)
 	picker.ConsumeKey(KeyEvent{Key: "enter"})
 	if selected != filepath.Join(root, "a.go") {
 		t.Fatalf("selected = %q", selected)
+	}
+}
+
+func TestFilePickerListsParentDirectoriesThenFiles(t *testing.T) {
+	root := t.TempDir()
+	cur := filepath.Join(root, "cur")
+	for _, dir := range []string{"zdir", "adir"} {
+		if err := os.MkdirAll(filepath.Join(cur, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"b.txt", "a.go"} {
+		if err := os.WriteFile(filepath.Join(cur, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("adir", filepath.Join(cur, "link")); err != nil {
+		t.Fatal(err)
+	}
+	entryNames := func(picker *FilePicker) []string {
+		var names []string
+		for _, entry := range picker.Entries() {
+			names = append(names, entry.Name)
+		}
+		return names
+	}
+
+	picker, err := NewFilePicker(cur, FilePickerOptions{Mode: FilePickerFiles})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"..", "adir", "zdir", "a.go", "b.txt", "link"}; !slices.Equal(entryNames(picker), want) {
+		t.Fatalf("entries = %v, want %v", entryNames(picker), want)
+	}
+	if got, ok := picker.Selected(); !ok || got.Name != "adir" {
+		t.Fatalf("initial selection = %#v, %v; want adir", got, ok)
+	}
+
+	picker, err = NewFilePicker(cur, FilePickerOptions{Mode: FilePickerFiles, Patterns: []string{"*.go"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"..", "adir", "zdir", "a.go", "link"}; !slices.Equal(entryNames(picker), want) {
+		t.Fatalf("pattern entries = %v, want %v", entryNames(picker), want)
+	}
+
+	picker, err = NewFilePicker(cur, FilePickerOptions{Mode: FilePickerDirectories})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"..", "adir", "zdir"}; !slices.Equal(entryNames(picker), want) {
+		t.Fatalf("directory-mode entries = %v, want %v", entryNames(picker), want)
 	}
 }
 
