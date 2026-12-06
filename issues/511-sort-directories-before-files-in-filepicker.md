@@ -1,6 +1,6 @@
 # 511 — Sort directories before files in FilePicker
 
-**Status**: In Progress — developer dev-511 on haiku:high
+**Status**: Closed — Sorted FilePicker entries with parent (..) first, then directories, then files/symlinks, each group sorted by byte-wise name; verified with TestFilePickerListsParentDirectoriesThenFiles, make test-q1, and rev-511 review (commit 81d3b03f)
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Enhancement
