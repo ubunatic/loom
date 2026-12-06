@@ -17,7 +17,6 @@ import (
 	"gopkg.in/yaml.v3"
 	"ubunatic.com/loom"
 	"ubunatic.com/loom/internal/ptytest"
-	"ubunatic.com/loom/media"
 	"ubunatic.com/loom/spec"
 )
 
@@ -114,7 +113,7 @@ func TestGalleryChoiceQuitContractPTY(t *testing.T) {
 		t.Fatalf("%q remained visible:\n%s", text, strings.Join(s.Screen(), "\n"))
 	}
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	for _, names := range [][]string{{"Choice"}, {"Choice", "Popup"}} {
@@ -207,7 +206,7 @@ func TestGalleryTextInputFocusPTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	for _, target := range []string{"Placeholder:", "Masked:", "Enter"} {
@@ -243,7 +242,7 @@ func TestGalleryTimerControlsPTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	s := ptytest.Start(t, 100, 30, bin, "widgets", "--show", "Timer", "Choice")
@@ -295,7 +294,7 @@ func TestGalleryThemeFooterSurfacePTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	for _, name := range []string{"Choice", "FilePicker", "Media", "Table", "Tree"} {
@@ -326,7 +325,7 @@ func TestGalleryDialogReselectionPTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	s := ptytest.Start(t, 100, 30, bin, "widgets", "--show", "Dialog", "ProgressBar")
@@ -366,7 +365,7 @@ func TestGalleryTableClickSelectionPTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	s := ptytest.Start(t, 100, 30, bin, "widgets", "--show", "Table", "Choice")
@@ -401,7 +400,7 @@ func TestGalleryMenuAcceleratorTogglePTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	s := ptytest.Start(t, 100, 30, bin, "widgets", "--show", "MenuBar", "Choice")
@@ -442,7 +441,7 @@ func TestGalleryPaintCanvasTunePTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	s := ptytest.Start(t, 100, 30, bin, "widgets", "--show", "PaintCanvas", "Choice")
@@ -467,7 +466,7 @@ func TestGalleryNumberInputRangeAlignmentPTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	s := ptytest.Start(t, 100, 30, bin, "widgets", "--show", "NumberInput")
@@ -491,7 +490,7 @@ func TestGalleryNumberInputMousePTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	s := ptytest.Start(t, 100, 30, bin, "widgets", "--show", "NumberInput")
@@ -568,9 +567,6 @@ func TestGalleryProgressBarFillFadeRepeat(t *testing.T) {
 
 func TestGalleryMediaRetainsViewportAcrossTabSwitches(t *testing.T) {
 	w := demos["Media"]()
-	if _, ok := w.(*media.Widget); !ok {
-		t.Skip("media built without -tags cati")
-	}
 	tabs := loom.NewTabs(loom.Tab{Title: "Media", Widget: w}, loom.Tab{Title: "Choice", Widget: demos["Choice"]()})
 	tabs.SetKeys(loom.TabsKeys{Previous: "shift-tab", Next: "tab"})
 	c := loom.NewCanvas(50, 18)
@@ -626,7 +622,7 @@ func TestGalleryMediaZoomPanPTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	s := ptytest.Start(t, 80, 24, bin, "widgets", "--show", "-W", "40", "-H", "16", "Media", "Choice")
@@ -744,11 +740,6 @@ func TestEveryDemoRespondsToRepresentativeKey(t *testing.T) {
 			if displayOnly[name] {
 				return
 			}
-			if name == "Media" {
-				if _, ok := widget.(*media.Widget); !ok {
-					return
-				}
-			}
 			event, ok := keys[name]
 			if !ok {
 				t.Fatalf("demo has no representative key or display-only classification")
@@ -820,7 +811,7 @@ func TestRichTextEditGalleryTypingPTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	s := ptytest.Start(t, 100, 30, bin, "widgets", "--show", "--theme", "plain", "RichTextEdit")
@@ -1341,7 +1332,7 @@ func TestGalleryMouseRoutingPTY(t *testing.T) {
 	}
 
 	bin := filepath.Join(t.TempDir(), "loom")
-	if output, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/cmd/loom").CombinedOutput(); err != nil {
 		t.Fatalf("build loom: %v\n%s", err, output)
 	}
 	start := func(t *testing.T, name string) *ptytest.Session {
