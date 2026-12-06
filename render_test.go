@@ -126,6 +126,7 @@ func TestCanvasFlushWithConfig(t *testing.T) {
 	}
 
 	// Disable synchronized output
+	c.InvalidateFlush()
 	cfg.SynchronizedOutput = false
 	var w2 countingWriter
 	c.FlushWithConfig(&w2, 1, 0, cfg)
@@ -135,6 +136,7 @@ func TestCanvasFlushWithConfig(t *testing.T) {
 	}
 
 	// Disable per-row clear
+	c.InvalidateFlush()
 	cfg.RowClear = false
 	var w3 countingWriter
 	c.FlushWithConfig(&w3, 1, 0, cfg)
@@ -144,6 +146,7 @@ func TestCanvasFlushWithConfig(t *testing.T) {
 	}
 
 	// Disable atomic flush
+	c.InvalidateFlush()
 	cfg.AtomicFlush = false
 	var w4 countingWriter
 	c.FlushWithConfig(&w4, 1, 0, cfg)

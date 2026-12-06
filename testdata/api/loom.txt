@@ -775,6 +775,7 @@ type Canvas struct {
 	CursorY        int // 0-based row index, -1 if hidden
 	CursorShape    CursorShape
 	CursorShapeSet bool
+
 	// Has unexported fields.
 }
     Canvas is a 2-D frame buffer. Widgets draw into it; Pane flushes it to the
@@ -855,9 +856,17 @@ func (c *Canvas) FlushWithClear(out interface{ WriteString(string) (int, error) 
 func (c *Canvas) FlushWithConfig(out interface{ WriteString(string) (int, error) }, startRow, clearRows int, cfg ResizeConfig)
     FlushWithConfig writes the canvas to out with the provided resize rendering
     switches (atomic buffered flush, per-row clearing, synchronized output).
+    After the first flush, subsequent flushes with matching dimensions,
+    startRow, color profile, and render path emit only changed cell runs unless
+    invalidated.
 
 func (c *Canvas) Get(x, y int) Cell
     Get returns the cell at (x, y), or blank for out-of-bounds coordinates.
+
+func (c *Canvas) InvalidateFlush()
+    InvalidateFlush forces the next FlushWithConfig call on this canvas to emit
+    a full repaint instead of a cell-level diff. Call this whenever external
+    terminal state becomes unknown (for example after switching screens).
 
 func (c *Canvas) IsEligibleBackground(x, y int) bool
     IsEligibleBackground reports whether a cell may be filled by a background

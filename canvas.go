@@ -4,7 +4,7 @@
 package loom
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -59,6 +59,16 @@ type Canvas struct {
 	CursorY        int // 0-based row index, -1 if hidden
 	CursorShape    CursorShape
 	CursorShapeSet bool
+
+	prevCells      [][]Cell
+	prevCols       int
+	prevRows       int
+	prevStartRow   int
+	prevProfile    ColorProfile
+	prevRenderPath measure.RenderPath
+	prevCursorX    int
+	prevCursorY    int
+	hasPrev        bool
 }
 
 // NewCanvas allocates a cols×rows canvas filled with blank cells.
@@ -523,15 +533,21 @@ func (c *Canvas) Row(y int) string {
 		return ""
 	}
 	var b strings.Builder
+	writeCellRun(&b, c.cells[y], 0, c.cols, c.ColorProfile, measure.ActiveRenderPath(), true)
+	return b.String()
+}
+
+func writeCellRun(b *strings.Builder, row []Cell, startX, endX int, profile ColorProfile, renderPath measure.RenderPath, alwaysReset bool) {
 	var styleBuf [80]byte
 	var cur Style
 	vteNeedPad := false
-	isVTE := measure.ActiveRenderPath() == measure.RenderPathVTE
-	for _, cell := range c.cells[y] {
+	isVTE := renderPath == measure.RenderPathVTE
+	for x := startX; x < endX; x++ {
+		cell := row[x]
 		if cell.Continuation {
 			if vteNeedPad {
 				if cell.Style != cur {
-					b.Write(cell.Style.AppendANSIFor(styleBuf[:0], c.ColorProfile))
+					b.Write(cell.Style.AppendANSIFor(styleBuf[:0], profile))
 					cur = cell.Style
 				}
 				b.WriteByte(' ')
@@ -544,7 +560,7 @@ func (c *Canvas) Row(y int) string {
 			vteNeedPad = true
 		}
 		if cell.Style != cur {
-			b.Write(cell.Style.AppendANSIFor(styleBuf[:0], c.ColorProfile))
+			b.Write(cell.Style.AppendANSIFor(styleBuf[:0], profile))
 			cur = cell.Style
 		}
 		if text := safeCellText(cell.Text); text == "" {
@@ -553,8 +569,113 @@ func (c *Canvas) Row(y int) string {
 			b.WriteString(text)
 		}
 	}
-	b.WriteString("\x1b[0m") // reset after every row so colors don't bleed
-	return b.String()
+	if alwaysReset || cur != (Style{}) {
+		b.WriteString("\x1b[0m") // reset so colors don't bleed
+	}
+}
+
+// InvalidateFlush forces the next FlushWithConfig call on this canvas to emit
+// a full repaint instead of a cell-level diff. Call this whenever external
+// terminal state becomes unknown (for example after switching screens).
+func (c *Canvas) InvalidateFlush() {
+	c.hasPrev = false
+}
+
+func cellsEqual(a, b Cell) bool {
+	return a.Text == b.Text && a.Style == b.Style && a.Continuation == b.Continuation
+}
+
+func (c *Canvas) canDiffFlush(startRow int, renderPath measure.RenderPath) bool {
+	return c.hasPrev &&
+		c.prevCols == c.cols &&
+		c.prevRows == c.rows &&
+		c.prevStartRow == startRow &&
+		c.prevProfile == c.ColorProfile &&
+		c.prevRenderPath == renderPath
+}
+
+func (c *Canvas) hasAnyDiff() bool {
+	for y := 0; y < c.rows; y++ {
+		curRow, prevRow := c.cells[y], c.prevCells[y]
+		for x := 0; x < c.cols; x++ {
+			if !cellsEqual(curRow[x], prevRow[x]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (c *Canvas) savePrevFrame(startRow int, renderPath measure.RenderPath) {
+	if c.prevRows != c.rows || c.prevCols != c.cols || len(c.prevCells) != c.rows {
+		c.prevCells = make([][]Cell, c.rows)
+		for y := 0; y < c.rows; y++ {
+			c.prevCells[y] = make([]Cell, c.cols)
+		}
+		c.prevCols = c.cols
+		c.prevRows = c.rows
+	}
+	for y := 0; y < c.rows; y++ {
+		copy(c.prevCells[y], c.cells[y])
+	}
+	c.prevStartRow = startRow
+	c.prevProfile = c.ColorProfile
+	c.prevRenderPath = renderPath
+	c.prevCursorX = c.CursorX
+	c.prevCursorY = c.CursorY
+	c.hasPrev = true
+}
+
+func appendCUP(b *strings.Builder, row, col int) {
+	var buf [32]byte
+	p := append(buf[:0], "\x1b["...)
+	p = strconv.AppendInt(p, int64(row), 10)
+	p = append(p, ';')
+	p = strconv.AppendInt(p, int64(col), 10)
+	p = append(p, 'H')
+	b.Write(p)
+}
+
+func writeDiffRow(sink interface{ WriteString(string) (int, error) }, curRow, prevRow []Cell, termRow int, profile ColorProfile, renderPath measure.RenderPath) {
+	cols := len(curRow)
+	var run strings.Builder
+	x := 0
+	for x < cols {
+		if cellsEqual(curRow[x], prevRow[x]) {
+			x++
+			continue
+		}
+		runStart := x
+		for runStart > 0 && curRow[runStart].Continuation {
+			runStart--
+		}
+		runEnd := x + 1
+		for runEnd < cols {
+			if !cellsEqual(curRow[runEnd], prevRow[runEnd]) || curRow[runEnd].Continuation {
+				runEnd++
+				continue
+			}
+			// Coalesce short unchanged gaps (<= 8 cells) to avoid extra CUP+reset overhead.
+			nextDirty := -1
+			limit := min(cols, runEnd+9)
+			for k := runEnd + 1; k < limit; k++ {
+				if !cellsEqual(curRow[k], prevRow[k]) {
+					nextDirty = k
+					break
+				}
+			}
+			if nextDirty >= 0 {
+				runEnd = nextDirty + 1
+				continue
+			}
+			break
+		}
+		run.Reset()
+		appendCUP(&run, termRow, runStart+1)
+		writeCellRun(&run, curRow, runStart, runEnd, profile, renderPath, false)
+		sink.WriteString(run.String()) //nolint:errcheck
+		x = runEnd
+	}
 }
 
 // Flush writes all rows to out using absolute cursor positioning.
@@ -573,7 +694,25 @@ func (c *Canvas) FlushWithClear(out interface{ WriteString(string) (int, error) 
 
 // FlushWithConfig writes the canvas to out with the provided resize rendering
 // switches (atomic buffered flush, per-row clearing, synchronized output).
+// After the first flush, subsequent flushes with matching dimensions, startRow,
+// color profile, and render path emit only changed cell runs unless invalidated.
 func (c *Canvas) FlushWithConfig(out interface{ WriteString(string) (int, error) }, startRow, clearRows int, cfg ResizeConfig) {
+	renderPath := measure.ActiveRenderPath()
+	diffMode := c.canDiffFlush(startRow, renderPath)
+	nowCursorVisible := c.CursorX >= 0 && c.CursorY >= 0
+	wasCursorVisible := c.prevCursorX >= 0 && c.prevCursorY >= 0
+	cursorChanged := !diffMode ||
+		wasCursorVisible != nowCursorVisible ||
+		(nowCursorVisible && (c.CursorX != c.prevCursorX || c.CursorY != c.prevCursorY))
+
+	hasCellDiff := true
+	if diffMode {
+		hasCellDiff = c.hasAnyDiff()
+		if !hasCellDiff && clearRows == 0 && !cursorChanged {
+			return
+		}
+	}
+
 	var b strings.Builder
 	var sink interface{ WriteString(string) (int, error) } = &b
 	if !cfg.AtomicFlush {
@@ -583,23 +722,45 @@ func (c *Canvas) FlushWithConfig(out interface{ WriteString(string) (int, error)
 	if cfg.SynchronizedOutput {
 		sink.WriteString("\x1b[?2026h") //nolint:errcheck
 	}
-	for y := 0; y < c.rows; y++ {
-		_, _ = sink.WriteString(fmt.Sprintf("\x1b[%d;1H", startRow+y)) // move to row
-		if cfg.RowClear {
-			// With DECAWM disabled, writing the rightmost cell leaves the
-			// cursor on that cell. EL after drawing would erase the border.
-			sink.WriteString("\x1b[K") //nolint:errcheck
+	if diffMode {
+		if hasCellDiff {
+			for y := 0; y < c.rows; y++ {
+				writeDiffRow(sink, c.cells[y], c.prevCells[y], startRow+y, c.ColorProfile, renderPath)
+			}
 		}
-		sink.WriteString(c.Row(y)) //nolint:errcheck
-	}
-	for y := 0; y < clearRows; y++ {
-		sink.WriteString(fmt.Sprintf("\x1b[%d;1H\x1b[2K", startRow+c.rows+y)) //nolint:errcheck
-	}
-	if c.CursorX >= 0 && c.CursorY >= 0 {
-		// Position and show the cursor only when a widget asked for it (a prompt).
-		sink.WriteString(fmt.Sprintf("\x1b[%d;%dH", startRow+c.CursorY, c.CursorX+1)) //nolint:errcheck
-		sink.WriteString("\x1b[?25h")                                                 //nolint:errcheck
 	} else {
+		var rowBuf strings.Builder
+		for y := 0; y < c.rows; y++ {
+			rowBuf.Reset()
+			appendCUP(&rowBuf, startRow+y, 1)
+			if cfg.RowClear {
+				// With DECAWM disabled, writing the rightmost cell leaves the
+				// cursor on that cell. EL after drawing would erase the border.
+				rowBuf.WriteString("\x1b[K")
+			}
+			writeCellRun(&rowBuf, c.cells[y], 0, c.cols, c.ColorProfile, renderPath, true)
+			sink.WriteString(rowBuf.String()) //nolint:errcheck
+		}
+	}
+	if clearRows > 0 {
+		var clearBuf strings.Builder
+		for y := 0; y < clearRows; y++ {
+			clearBuf.Reset()
+			appendCUP(&clearBuf, startRow+c.rows+y, 1)
+			clearBuf.WriteString("\x1b[2K")
+			sink.WriteString(clearBuf.String()) //nolint:errcheck
+		}
+	}
+	if nowCursorVisible {
+		if !diffMode || hasCellDiff || clearRows > 0 || cursorChanged {
+			var curBuf strings.Builder
+			appendCUP(&curBuf, startRow+c.CursorY, c.CursorX+1)
+			if !diffMode || !wasCursorVisible {
+				curBuf.WriteString("\x1b[?25h")
+			}
+			sink.WriteString(curBuf.String()) //nolint:errcheck
+		}
+	} else if !diffMode || wasCursorVisible {
 		// No prompt on this frame: hide the hardware cursor so it doesn't linger
 		// as a stray block after the last drawn cell.
 		sink.WriteString("\x1b[?25l") //nolint:errcheck
@@ -610,6 +771,7 @@ func (c *Canvas) FlushWithConfig(out interface{ WriteString(string) (int, error)
 	if cfg.AtomicFlush {
 		out.WriteString(b.String()) //nolint:errcheck
 	}
+	c.savePrevFrame(startRow, renderPath)
 }
 
 // Clear resets every cell in the canvas to blank and hides the cursor. The

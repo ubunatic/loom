@@ -303,8 +303,9 @@ func TestLoomoji107HoverProbe(t *testing.T) {
 	observedChanges := 0
 
 	for _, p := range probes {
-		// Move pointer off-grid between probes to ensure a clean transition
-		baseline, okReset := sendHover(s, 0, 0)
+		// Move pointer off-grid between probes; an unchanged screen emits no frame.
+		s.SendRaw([]byte("\x1b[<35;1;1M"))
+		baseline := waitForQuiet(s)
 		hoverGrid, okHover := sendHover(s, p.hoverX, p.hoverY)
 
 		res := probeResult{
@@ -313,7 +314,7 @@ func TestLoomoji107HoverProbe(t *testing.T) {
 			actualY: -1,
 		}
 
-		if !okReset || !okHover {
+		if !okHover {
 			res.boxStr = "none"
 			res.offsetStr = "N/A"
 			if p.expectedX == -1 && p.expectedY == -1 {

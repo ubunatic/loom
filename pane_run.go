@@ -254,6 +254,7 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 		if full, alt := p.wantScreen(); alt != p.altActive || (!alt && full != p.fullActive) {
 			wasAlt := p.altActive
 			p.changeScreen(full, alt)
+			canvas.InvalidateFlush()
 			if p.altActive != wasAlt && p.ResizeConfig.FullLeakGuard && p.ResizeConfig.AutoWrap && p.tty != nil {
 				// Terminals restore the auto-wrap flag with the cursor on
 				// ?1049; without this a wide row wraps and leaks into the
