@@ -74,8 +74,14 @@ type RichTextEdit struct {
 	// callback uses RichDocument.ToANSI.
 	SerializeDocument func(*RichDocument) ([]byte, error)
 
-	focused                 bool
-	lastRect                Rect
+	focused  bool
+	lastRect Rect
+	// scrollDetached is set by a wheel scroll; Draw stops following the caret
+	// or reveal target until scrollAnchor changes. editCount counts document
+	// edits and undo/redo steps so an edit re-attaches the view.
+	scrollDetached          bool
+	scrollAnchor            richScrollAnchor
+	editCount               int
 	savePicker              *FilePicker
 	savePopup               *Popup
 	convert                 *richConvert

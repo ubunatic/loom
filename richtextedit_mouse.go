@@ -139,11 +139,7 @@ func (e *RichTextEdit) consumeMouse(mouse MouseEvent) EventResult {
 		return Handled()
 	}
 	if mouse.Action == MouseScrollUp || mouse.Action == MouseScrollDown {
-		if mouse.Action == MouseScrollUp {
-			e.ScrollY = max(0, e.ScrollY-1)
-		} else {
-			e.ScrollY++
-		}
+		e.scrollWheel(mouse.Action == MouseScrollDown)
 		return Handled()
 	}
 	if mouse.Action == MousePress {
@@ -152,12 +148,6 @@ func (e *RichTextEdit) consumeMouse(mouse MouseEvent) EventResult {
 		e.popoverHamburgerChoices = nil
 	}
 	switch mouse.Action {
-	case MouseScrollUp:
-		e.ScrollY = max(0, e.ScrollY-1)
-		return Handled()
-	case MouseScrollDown:
-		e.ScrollY++
-		return Handled()
 	case MousePress:
 		if e.primaryPasteReady(mouse) {
 			return e.pastePrimary(mouse)

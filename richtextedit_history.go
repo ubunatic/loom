@@ -28,6 +28,7 @@ func (e *RichTextEdit) snapshot() richSnapshot {
 
 func (e *RichTextEdit) restore(snap richSnapshot) {
 	e.Document.Lines = snap.lines
+	e.editCount++
 	e.Cursor = snap.cursor
 	e.cursorInVoid, e.voidLine, e.voidColumn = snap.cursorInVoid, snap.voidLine, snap.voidColumn
 	e.SelectionFrom, e.SelectionTo, e.HasSelection = snap.from, snap.to, snap.hasSelection
@@ -64,6 +65,7 @@ func (e *RichTextEdit) commit(typing, boundary, style bool, fromLine, toLine int
 		e.styleNotice = SpeccedDefaults.RichTextEdit.FileTypes.StyleRefusedNotice
 		return
 	}
+	e.editCount++
 	e.revalidateBoxSelection()
 	e.primaryStale = true
 	e.redoStack = nil

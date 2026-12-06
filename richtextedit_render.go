@@ -29,21 +29,22 @@ func (e *RichTextEdit) Draw(c *Canvas, r Rect) {
 	}
 	c.PaintSurface(r, Style{})
 	lines := e.documentLines()
-	if !e.cursorInVoid {
-		e.clampPosition(&e.Cursor, lines)
-		e.Cursor = e.normalizePosition(e.Cursor, 0)
-	}
+	e.syncCursor(lines)
 	cursorLine, cursorCol := e.cursorCoordinates(lines)
-	// The view follows the cursor, or a revealed highlight while unfocused.
-	followLine, followCol := cursorLine, cursorCol
-	if line, col, ok := e.revealCoordinates(lines); ok {
-		followLine, followCol = line, col
+	// The view follows the cursor, or a revealed highlight while unfocused,
+	// unless a wheel scroll detached it and neither has moved since.
+	anchor := e.scrollAnchorNow(lines)
+	if e.scrollDetached && anchor != e.scrollAnchor {
+		e.scrollDetached = false
 	}
-	if followLine < e.ScrollY {
-		e.ScrollY = followLine
-	}
-	if followLine >= e.ScrollY+r.H {
-		e.ScrollY = followLine - r.H + 1
+	followLine, followCol := anchor.line, anchor.col
+	if !e.scrollDetached {
+		if followLine < e.ScrollY {
+			e.ScrollY = followLine
+		}
+		if followLine >= e.ScrollY+r.H {
+			e.ScrollY = followLine - r.H + 1
+		}
 	}
 	if followCol < e.ScrollX {
 		e.ScrollX = followCol
@@ -52,11 +53,7 @@ func (e *RichTextEdit) Draw(c *Canvas, r Rect) {
 		e.ScrollX = followCol - r.W + 1
 	}
 	e.ScrollX = max(0, e.ScrollX)
-	maxScrollY := max(0, len(lines)-r.H)
-	if e.cursorInVoid {
-		maxScrollY = max(maxScrollY, cursorLine-r.H+1)
-	}
-	e.ScrollY = min(max(0, e.ScrollY), maxScrollY)
+	e.ScrollY = min(max(0, e.ScrollY), e.maxScrollY(lines, r.H))
 
 	for row := 0; row < r.H && e.ScrollY+row < len(lines); row++ {
 		e.drawLine(c, r, lines[e.ScrollY+row], e.ScrollY+row)
@@ -149,6 +146,60 @@ func (e *RichTextEdit) revealCoordinates(lines []RichLine) (line, col int, ok bo
 		return line, richLineColumn(lines[line], offset), true
 	}
 	return 0, 0, false
+}
+
+// richScrollAnchor records what the view was following when a wheel scroll
+// detached it. The view stays detached while every field is unchanged.
+type richScrollAnchor struct {
+	doc          *RichDocument
+	edits        int
+	cursor       RichPosition
+	cursorInVoid bool
+	focused      bool
+	line, col    int
+}
+
+// scrollAnchorNow captures the current follow state; line and col are the
+// cursor, or the reveal highlight while unfocused.
+func (e *RichTextEdit) scrollAnchorNow(lines []RichLine) richScrollAnchor {
+	line, col := e.cursorCoordinates(lines)
+	if rl, rc, ok := e.revealCoordinates(lines); ok {
+		line, col = rl, rc
+	}
+	return richScrollAnchor{doc: e.Document, edits: e.editCount, cursor: e.Cursor, cursorInVoid: e.cursorInVoid, focused: e.focused, line: line, col: col}
+}
+
+// syncCursor keeps the cursor on a valid position unless it sits in the void.
+func (e *RichTextEdit) syncCursor(lines []RichLine) {
+	if !e.cursorInVoid {
+		e.clampPosition(&e.Cursor, lines)
+		e.Cursor = e.normalizePosition(e.Cursor, 0)
+	}
+}
+
+// maxScrollY is the largest vertical offset that keeps the document filling a
+// view of the given height, or keeps a void cursor visible.
+func (e *RichTextEdit) maxScrollY(lines []RichLine, height int) int {
+	maxY := max(0, len(lines)-height)
+	if e.cursorInVoid {
+		cursorLine, _ := e.cursorCoordinates(lines)
+		maxY = max(maxY, cursorLine-height+1)
+	}
+	return maxY
+}
+
+// scrollWheel moves the view one line per wheel report and detaches it from
+// the cursor and reveal target until either one moves.
+func (e *RichTextEdit) scrollWheel(down bool) {
+	lines := e.documentLines()
+	e.syncCursor(lines)
+	e.scrollDetached = true
+	e.scrollAnchor = e.scrollAnchorNow(lines)
+	step := -1
+	if down {
+		step = 1
+	}
+	e.ScrollY = min(max(0, e.ScrollY+step), e.maxScrollY(lines, e.lastRect.H))
 }
 
 func (e *RichTextEdit) drawLine(c *Canvas, rect Rect, line RichLine, lineIndex int) {
