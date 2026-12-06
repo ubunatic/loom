@@ -1,5 +1,7 @@
+//go:build ignore
+
 // Command treesitter measures the cgo-free Tree-sitter/wazero canary.
-// Run with: go run ./internal/canary/treesitter
+// Run with: go run ./internal/canary/treesitter/main.go
 package main
 
 import (

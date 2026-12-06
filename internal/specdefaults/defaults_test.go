@@ -307,7 +307,7 @@ func main() {
 	if err := os.WriteFile(filepath.Join(dir, "probe", "main.go"), []byte(probe), 0600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("go", "run", "./probe")
+	cmd := exec.Command("go", "run", "-tags", "cati", "./probe")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off")
 	if output, err := cmd.CombinedOutput(); err != nil {

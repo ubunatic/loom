@@ -27,7 +27,7 @@ func buildMediaDemo(t *testing.T) string {
 
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "loom-media")
-	out, err := exec.Command("go", "build", "-o", bin, "ubunatic.com/loom/examples/media").CombinedOutput()
+	out, err := exec.Command("go", "build", "-tags", "cati", "-o", bin, "ubunatic.com/loom/examples/media").CombinedOutput()
 	if err != nil {
 		t.Fatalf("build media example: %v\n%s", err, out)
 	}
