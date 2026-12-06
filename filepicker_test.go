@@ -2,6 +2,7 @@ package loom
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -450,5 +451,45 @@ func TestFilePickerSaveNameCallerSeedWinsOverPlaceholder(t *testing.T) {
 	picker.ConsumeKey(KeyEvent{Key: "enter"})
 	if want := filepath.Join(picker.Directory().Path, "seed.ansi"); savedPath != want {
 		t.Fatalf("Enter with a caller seed saved %q, want %q", savedPath, want)
+	}
+}
+
+// The wheel over the list scrolls its viewport, keeps it across Draw, and never
+// activates an entry (issue 510).
+func TestFilePickerWheelScrollsListViewport(t *testing.T) {
+	root := t.TempDir()
+	for i := range 30 {
+		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("file-%02d.txt", i)), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	picker, err := NewFilePicker(root, FilePickerOptions{Mode: FilePickerFiles})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const width, height = 40, 8
+	picker.Draw(NewCanvas(width, height), Rect{W: width, H: height})
+	wheel := func(action MouseAction) {
+		picker.ConsumeMouse(MouseEvent{Action: action, X: 1, Y: 3})
+	}
+	for range 3 {
+		wheel(MouseScrollDown)
+	}
+	list := picker.List()
+	if list.viewOffset != 3 {
+		t.Fatalf("wheel down viewOffset=%d, want 3", list.viewOffset)
+	}
+	picker.Draw(NewCanvas(width, height), Rect{W: width, H: height})
+	if list.viewOffset != 3 {
+		t.Fatalf("Draw moved list viewOffset to %d, want 3", list.viewOffset)
+	}
+	if picker.Directory().Path != root || picker.done {
+		t.Fatalf("wheel activated an entry: directory=%q done=%t", picker.Directory().Path, picker.done)
+	}
+	for range 10 {
+		wheel(MouseScrollUp)
+	}
+	if list.viewOffset != 0 {
+		t.Fatalf("wheel up viewOffset=%d, want 0", list.viewOffset)
 	}
 }

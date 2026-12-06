@@ -326,6 +326,24 @@ func (c *Choice) clampView(itemRows int) {
 	}
 }
 
+// wheelScroll moves the viewport one row per wheel report, clamped to
+// [0, len(filtered)-itemRows], and then pulls sel into the visible rows as the
+// scrollbar drag does. sel stays put while it is still visible, and Draw's
+// clampView then has nothing to correct, so the scroll survives the next frame
+// (issue 510). Before the first Draw itemRows is 0 and the wheel does nothing.
+func (c *Choice) wheelScroll(down bool) {
+	if c.itemRows <= 0 {
+		return
+	}
+	maxOffset := max(0, len(c.filtered)-c.itemRows)
+	if down {
+		c.viewOffset = min(c.viewOffset+1, maxOffset)
+	} else {
+		c.viewOffset = max(c.viewOffset-1, 0)
+	}
+	c.sel = max(c.viewOffset, min(c.sel, c.viewOffset+c.itemRows-1))
+}
+
 // Draw renders the choice list into r.
 // PromptTop=false (default): items fill the top, prompt occupies the last row.
 // PromptTop=true:            prompt occupies the first row, items fill the rest.
@@ -525,8 +543,9 @@ func (c *Choice) ConsumeKey(e KeyEvent) EventResult {
 	return Handled()
 }
 
-// ConsumeMouse updates selection on hover or wheel, confirms on left-click,
-// and jumps the viewport when the scrollbar track is clicked.
+// ConsumeMouse updates selection on hover, confirms on left-click, scrolls the
+// viewport on the wheel (see wheelScroll), and jumps the viewport when the
+// scrollbar track is clicked.
 // e.Y is a widget-local 0-based row;
 // viewOffset maps that back to a filtered index (mirrors Draw's fi mapping)
 // so hit-tests stay correct once the list has been scrolled.
@@ -571,15 +590,11 @@ func (c *Choice) ConsumeMouse(e MouseEvent) EventResult {
 	switch e.Action {
 	case MouseScrollUp:
 		c.observeDoubleClick(e, "")
-		if c.sel > 0 {
-			c.sel--
-		}
+		c.wheelScroll(false)
 		return Handled()
 	case MouseScrollDown:
 		c.observeDoubleClick(e, "")
-		if c.sel < len(c.filtered)-1 {
-			c.sel++
-		}
+		c.wheelScroll(true)
 		return Handled()
 	}
 	if c.PromptTop {

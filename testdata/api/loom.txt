@@ -1063,11 +1063,11 @@ func (c *Choice) ConsumeKey(e KeyEvent) EventResult
     mode; all other keys behave normally when inactive.
 
 func (c *Choice) ConsumeMouse(e MouseEvent) EventResult
-    ConsumeMouse updates selection on hover or wheel, confirms on left-click,
-    and jumps the viewport when the scrollbar track is clicked. e.Y is a
-    widget-local 0-based row; viewOffset maps that back to a filtered index
-    (mirrors Draw's fi mapping) so hit-tests stay correct once the list has been
-    scrolled.
+    ConsumeMouse updates selection on hover, confirms on left-click, scrolls
+    the viewport on the wheel (see wheelScroll), and jumps the viewport when the
+    scrollbar track is clicked. e.Y is a widget-local 0-based row; viewOffset
+    maps that back to a filtered index (mirrors Draw's fi mapping) so hit-tests
+    stay correct once the list has been scrolled.
 
 func (c *Choice) ContentHeight() int
     ContentHeight estimates the required height for this choice widget.

@@ -194,9 +194,100 @@ func TestChoiceMouseWheelAndPromptHitTest(t *testing.T) {
 	if c.sel != 1 || c.done {
 		t.Fatal("clicking the prompt selected a file")
 	}
+	// The wheel scrolls the viewport (issue 510): sel 1 is still visible after
+	// one row up, so it stays selected and the viewport returns to the top.
 	c.ConsumeMouse(MouseEvent{Action: MouseScrollUp, Y: 1})
-	if c.sel != 0 {
-		t.Fatalf("wheel up selected %d, want 0", c.sel)
+	if c.viewOffset != 0 || c.sel != 1 {
+		t.Fatalf("wheel up gave viewOffset %d, sel %d; want 0, 1", c.viewOffset, c.sel)
+	}
+}
+
+// drawWheelChoice returns 20 items drawn into a 6-row canvas: itemRows is 5
+// and the largest viewOffset is 15.
+func drawWheelChoice() *Choice {
+	c := makeChoice(20)
+	c.Draw(NewCanvas(40, 6), Rect{W: 40, H: 6})
+	return c
+}
+
+// A wheel report scrolls the viewport one row and leaves the selection alone
+// while it stays visible; Draw must not snap the view back (issue 510).
+func TestChoiceWheelScrollsViewport(t *testing.T) {
+	c := drawWheelChoice()
+	for range 3 {
+		c.ConsumeMouse(MouseEvent{Action: MouseScrollDown, Y: 1})
+	}
+	if c.viewOffset != 3 || c.sel != 3 {
+		t.Fatalf("after 3 wheel downs viewOffset=%d sel=%d, want 3 and 3", c.viewOffset, c.sel)
+	}
+	c.Draw(NewCanvas(40, 6), Rect{W: 40, H: 6})
+	if c.viewOffset != 3 {
+		t.Fatalf("Draw moved viewOffset to %d, want 3", c.viewOffset)
+	}
+}
+
+func TestChoiceWheelKeepsVisibleSelection(t *testing.T) {
+	c := drawWheelChoice()
+	c.sel = 10
+	c.Draw(NewCanvas(40, 6), Rect{W: 40, H: 6}) // view follows sel: offset 6
+	c.ConsumeMouse(MouseEvent{Action: MouseScrollDown, Y: 1})
+	if c.viewOffset != 7 || c.sel != 10 {
+		t.Fatalf("wheel down viewOffset=%d sel=%d, want 7 and 10", c.viewOffset, c.sel)
+	}
+}
+
+func TestChoiceWheelClampsToRange(t *testing.T) {
+	c := drawWheelChoice()
+	for range 30 {
+		c.ConsumeMouse(MouseEvent{Action: MouseScrollDown, Y: 1})
+	}
+	if c.viewOffset != 15 || c.sel != 15 {
+		t.Fatalf("wheel to bottom viewOffset=%d sel=%d, want 15 and 15", c.viewOffset, c.sel)
+	}
+	for range 30 {
+		c.ConsumeMouse(MouseEvent{Action: MouseScrollUp, Y: 1})
+	}
+	// sel rides the bottom edge of the window on the way up, so it ends at row 4.
+	if c.viewOffset != 0 || c.sel != 4 {
+		t.Fatalf("wheel to top viewOffset=%d sel=%d, want 0 and 4", c.viewOffset, c.sel)
+	}
+}
+
+func TestChoiceWheelBeforeDrawIsInert(t *testing.T) {
+	c := makeChoice(20)
+	c.ConsumeMouse(MouseEvent{Action: MouseScrollDown, Y: 1})
+	if c.viewOffset != 0 || c.sel != 0 {
+		t.Fatalf("wheel before Draw viewOffset=%d sel=%d, want 0 and 0", c.viewOffset, c.sel)
+	}
+}
+
+func TestChoiceWheelThenKeyboardAndHitTest(t *testing.T) {
+	c := drawWheelChoice()
+	for range 3 {
+		c.ConsumeMouse(MouseEvent{Action: MouseScrollDown, Y: 1})
+	}
+	c.ConsumeKey(KeyEvent{Key: "down"})
+	if c.sel != 4 {
+		t.Fatalf("down after wheel selected %d, want 4", c.sel)
+	}
+	c.Draw(NewCanvas(40, 6), Rect{W: 40, H: 6})
+	if c.viewOffset != 3 {
+		t.Fatalf("Draw after keyboard moved viewOffset to %d, want 3", c.viewOffset)
+	}
+	c.ConsumeMouse(MouseEvent{Action: MousePress, Button: MouseLeft, Y: 1})
+	if c.sel != 4 {
+		t.Fatalf("click on second visible row selected %d, want 4", c.sel)
+	}
+}
+
+func TestChoiceWheelIgnoresShortList(t *testing.T) {
+	c := makeChoice(3)
+	c.Draw(NewCanvas(40, 6), Rect{W: 40, H: 6})
+	for range 2 {
+		c.ConsumeMouse(MouseEvent{Action: MouseScrollDown, Y: 1})
+	}
+	if c.viewOffset != 0 || c.sel != 0 {
+		t.Fatalf("wheel on short list viewOffset=%d sel=%d, want 0 and 0", c.viewOffset, c.sel)
 	}
 }
 
