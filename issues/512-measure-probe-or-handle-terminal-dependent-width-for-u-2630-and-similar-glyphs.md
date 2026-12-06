@@ -29,3 +29,8 @@ Follow the existing `DetectZWJMode` (`measure/zwj.go`) and `DetectVS16RenderPath
 - Wire the probe into `pane_run.go` right next to `DetectZWJMode` and `DetectVS16RenderPath`.
 - Check the probed `U+2630` atomic width in `measure.RuneWidth` (and ensure `GraphemeWidth`/`StringWidth` honor it) before the default `return 1`.
 - Add unit tests in `measure/` following `vs16_test.go` (mocked CPR cursor advance 1 vs 2 + `RuneWidth`/`StringWidth` assertions + `t.Cleanup` reset). If exported symbols are added to `measure`, update `testdata/api/` if an API snapshot test enforces it.
+
+## Pre-Work / Required Refinements (M1)
+`dev-512` wrote `measure/u2630.go`, `measure/u2630_test.go`, `measure/measure.go`, and `pane_run.go` cleanly, but did not commit because `/tmp/test-q1-512.log` failed on:
+1. `TestPublicAPI/loom/measure`: `testdata/api/measure.txt` was not yet updated with `go test ./internal/apitest -run '^TestPublicAPI$' -update`.
+2. PTY timeouts (`TestOverlayMousePaneHelpPTY`, `TestFramePTYMouseDragOutsidePane`, `TestPaneRunDecodesMultipleKeysFromOneRead`, `TestPaneRunDispatchesBracketedPaste`, `TestPaneDiscardsOversizedPasteUntilSplitTerminator` at 10m panic, `TestRegisteredExamplesPTYSmoke`): inspect `pane_pty_test.go` / `measure/zwj_unix.go` to find why adding `DetectU2630Width` in `pane_run.go` caused PTY tests to hang or miss input (e.g. pushing total startup probe delay from 400ms to 600ms so `readProbeCursor` consumes test input, or whether probing can skip/pipeline when CPR is unanswered). Fix the root cause, update `testdata/api/measure.txt`, re-run `make test-q1` to a log file until 0 failures, and commit.
