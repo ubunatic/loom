@@ -1,6 +1,6 @@
 # 511 — Sort directories before files in FilePicker
 
-**Status**: Open
+**Status**: In Progress — developer dev-511 on haiku:high
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Enhancement
@@ -24,3 +24,6 @@
 **How you are graded**:
 - `FilePicker` displays `..` (if present), then all directories in name order, then all non-directory entries in name order, while preserving existing filtering (`Patterns`, `FilePickerDirectories`) and initial selection behaviour.
 - `make lint` and `make test-q1` pass with deterministic tests.
+
+## Decision
+- **Scope & ordering**: sort in `FilePicker.open` (leaving `ReadDirectory` and `examples/filebrowser` unchanged) with rank `..` (`IsParent`) < `FileKindDirectory` < other entries, using `cmp.Compare` on raw `Name` (matching `os.ReadDir` byte order) and keeping `FileKindSymlink` with non-directory entries (since `ReadDirectory` does not follow symlinks). No `docs/Upgrading.md` row needed (UX sort-order improvement, no API contract break).
