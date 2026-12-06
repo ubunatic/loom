@@ -1,6 +1,6 @@
 # 509 — RichTextEdit scrolling is slow (1-line step) and snaps back to cursor
 
-**Status**: In Progress — developer dev-509-2 on haiku:high
+**Status**: Closed — Fixed RichTextEdit wheel scroll snap-back and removed dead switch branch (commit 5bef7b75; make test-q1 green)
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
