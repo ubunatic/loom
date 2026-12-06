@@ -1,6 +1,6 @@
 # 512 — measure: probe or handle terminal-dependent width for U+2630 and similar glyphs
 
-**Status**: Open
+**Status**: In Progress — developer dev-512 on haiku:high
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
@@ -22,3 +22,10 @@ Currently `measure.RuneWidth` (`measure/measure.go:303-319`) falls through to wi
 ## 3. Implementation & Verification Plan
 - Audit `measure/measure.go`, `measure/vs16.go`, `measure/zwj.go`, and `spec/` width tables for `U+2630` and similar terminal-divergent symbols.
 - Add probe or width-resolution support plus unit tests (mocked CPR advance of 1 vs 2 cells) and verify with `make test-q1`.
+
+## Decision
+Follow the existing `DetectZWJMode` (`measure/zwj.go`) and `DetectVS16RenderPath` (`measure/vs16.go`) pattern without changing any existing exported signatures:
+- Add a startup probe in `measure/` (e.g. `DetectU2630Width(input, output *os.File, timeout time.Duration)` or `DetectGlyphWidths`) that writes `☰` (`\u2630`) + `\x1b[6n` via `readProbeCursor`, stores the probed width (`1` or `2`, default `1` when unprobed/non-TTY/error) in an `atomic.Int32` (with `Reset...` helper for tests), and never runs in `init()`.
+- Wire the probe into `pane_run.go` right next to `DetectZWJMode` and `DetectVS16RenderPath`.
+- Check the probed `U+2630` atomic width in `measure.RuneWidth` (and ensure `GraphemeWidth`/`StringWidth` honor it) before the default `return 1`.
+- Add unit tests in `measure/` following `vs16_test.go` (mocked CPR cursor advance 1 vs 2 + `RuneWidth`/`StringWidth` assertions + `t.Cleanup` reset). If exported symbols are added to `measure`, update `testdata/api/` if an API snapshot test enforces it.
