@@ -1,6 +1,6 @@
 # 512 — measure: probe or handle terminal-dependent width for U+2630 and similar glyphs
 
-**Status**: In Progress — developer dev-512 on haiku:high
+**Status**: Closed — Added DetectU2630Width startup CPR probe, LOOM_U2630_WIDTH=1|2 env pin (pinned in PTY test helpers), RuneWidth hook, unit tests, and measure API snapshot (commit 7b0aba2f); verified with measure/root/apitest/examplesreg/ptytest green under make test-q1 (0.128s measure, 13.417s root) and make install
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
