@@ -1,6 +1,6 @@
 # 510 — FilePicker mouse scroll moves selection items instead of scrolling viewport/pages
 
-**Status**: In Progress — developer dev-510 on haiku:high
+**Status**: Closed — Fixed Choice and FilePicker mouse-wheel viewport scrolling (commit fe2a2152; make test-q1 49 packages ok)
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
