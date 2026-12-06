@@ -39,6 +39,15 @@ func ClustersNew(text string) []string
 func ClustersOld(text string) []string
     ClustersOld is the legacy Clusters implementation preserved for comparison.
 
+func DetectU2630Width(input, output *os.File, row int)
+    DetectU2630Width probes how many cells an interactive terminal advances
+    after drawing U+2630 and stores that width for RuneWidth, StringWidth
+    and ClusterWidth. Call it like DetectVS16RenderPath: in raw mode, in the
+    selected screen, before the input reader starts. LOOM_U2630_WIDTH=1|2 stores
+    that width without probing. On no answer (pipes, timeouts, an advance other
+    than 1 or 2) the default width of 1 stays in effect. It is safe to call with
+    non-terminal files.
+
 func DetectVS16RenderPath(input, output *os.File, row int)
     DetectVS16RenderPath probes how wide an interactive terminal draws a VS16
     emoji cluster and selects the render path that keeps loom's cell count

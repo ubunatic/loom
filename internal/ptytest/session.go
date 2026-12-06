@@ -67,7 +67,7 @@ func Start(t *testing.T, cols, rows int, name string, args ...string) *Session {
 	s.cmd = exec.Command(name, args...)
 	s.cmd.Stdin, s.cmd.Stdout, s.cmd.Stderr = slave, slave, slave
 	for _, entry := range os.Environ() {
-		if !strings.HasPrefix(entry, "LOOM_ZWJ=") && !strings.HasPrefix(entry, "LOOMCOLOR=") {
+		if !strings.HasPrefix(entry, "LOOM_ZWJ=") && !strings.HasPrefix(entry, "LOOM_U2630_WIDTH=") && !strings.HasPrefix(entry, "LOOMCOLOR=") {
 			s.cmd.Env = append(s.cmd.Env, entry)
 		}
 	}
@@ -77,6 +77,7 @@ func Start(t *testing.T, cols, rows int, name string, args ...string) *Session {
 		s.cmd.Env = append(s.cmd.Env, "LOOM_RENDER_PATH="+string(measure.DetectRenderPath()))
 	}
 	s.cmd.Env = append(s.cmd.Env, "LOOM_ZWJ=join")       // PTY tests have no terminal emulator to answer DSR.
+	s.cmd.Env = append(s.cmd.Env, "LOOM_U2630_WIDTH=1")  // Same for the U+2630 width probe.
 	s.cmd.Env = append(s.cmd.Env, "LOOMCOLOR=truecolor") // Keep test child rendering independent of the caller's terminal environment.
 	s.cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}
 	if err := s.cmd.Start(); err != nil {

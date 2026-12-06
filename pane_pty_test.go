@@ -255,14 +255,15 @@ func openPTY(t *testing.T) (master, slave *os.File) {
 	return openPTYForProbe(t)
 }
 
-// pinTerminalProbes skips the startup DSR probes (ZWJ and VS16 width): a
-// test PTY has no terminal emulator to answer them. The render path stays the
-// one the environment selects.
+// pinTerminalProbes skips the startup DSR probes (ZWJ, VS16 and U+2630 width):
+// a test PTY has no terminal emulator to answer them. The render path stays
+// the one the environment selects.
 func pinTerminalProbes(t *testing.T) {
 	t.Helper()
 	t.Cleanup(measure.ReloadEnvSwitches)
 	path := measure.DetectRenderPath()
 	t.Setenv("LOOM_ZWJ", "join")
+	t.Setenv("LOOM_U2630_WIDTH", "1")
 	t.Setenv("LOOM_RENDER_PATH", string(path))
 	measure.ReloadEnvSwitches()
 }
@@ -279,6 +280,8 @@ func openPTYWithCookedState(t *testing.T) (master, slave *os.File, cooked *term.
 	if testing.Short() {
 		t.Skip("PTY, media or subprocess integration test")
 	}
+	// No emulator answers the U+2630 width probe either; pin it like ZWJ.
+	t.Setenv("LOOM_U2630_WIDTH", "1")
 	if os.Getenv("LOOM_RENDER_PATH") == "" {
 		// No emulator answers the VS16 width probe; keep the detected path.
 		t.Cleanup(measure.ReloadEnvSwitches)

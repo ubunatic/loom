@@ -307,6 +307,11 @@ func RuneWidth(r rune) int {
 	if w, ok := getRuneOverride(r); ok {
 		return w
 	}
+	if r == u2630Rune {
+		if w, ok := probedU2630(); ok {
+			return w
+		}
+	}
 	if unicode.Is(unicode.Cf, r) {
 		return 0
 	}
