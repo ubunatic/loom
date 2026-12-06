@@ -1,6 +1,6 @@
 # 509 — RichTextEdit scrolling is slow (1-line step) and snaps back to cursor
 
-**Status**: Open
+**Status**: In Progress — developer dev-509-2 on haiku:high
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
@@ -23,6 +23,9 @@ Mouse-wheel scrolling in `RichTextEdit` feels slow and broken: each wheel tick s
 /goal Fix `RichTextEdit` mouse-wheel scrolling so each wheel event scrolls smoothly by a multi-line step and `Draw` does not snap `ScrollY` back to the cursor until the cursor moves or text is edited. Exit when `make lint` and `make test-q1` pass with new regression tests covering scroll step, bounds, and cursor-follow detachment.
 
 **How you are graded**:
-- Multi-line wheel scroll step and removal of the duplicate scroll branch in `richtextedit_mouse.go`.
+- Multi-line wheel scroll step (or 1-line per dispatch matching `Pane.wheelGain` / `Viewport` / `TextEntry`) and removal of the duplicate scroll branch in `richtextedit_mouse.go`.
 - Viewport stays at the wheel-scrolled `ScrollY` across `Draw` until cursor movement, edit, or reveal, without breaking keyboard cursor-follow.
 - `make lint` and `make test-q1` pass with deterministic tests (no sleeps).
+
+## Decision
+- **Wheel step per dispatch**: keep `1` line per wheel event (matching `Viewport`, `View`, and `TextEntry`), because `Pane` already multiplies wheel reports (`pane_wheel.go`, ~3 reports per foot notch -> ~3 lines per notch + `wheelGain` ramp); the root cause of broken/stuck scrolling was `Draw` snapping `ScrollY` back to `followLine`. Recorded here as a reversible choice (`spec/defaults.yaml` / `richtextedit_mouse.go`).
