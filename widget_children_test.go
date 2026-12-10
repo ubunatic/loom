@@ -8,6 +8,7 @@ import "testing"
 // walkLeaf is a widget that records the host hooks the tree walks bind to it.
 type walkLeaf struct {
 	clipboard func(string)
+	primary   func(string)
 	invalid   func()
 	reset     func()
 }
@@ -19,6 +20,8 @@ func (l *walkLeaf) ConsumeKey(KeyEvent) EventResult { return Ignored() }
 func (l *walkLeaf) ConsumeMouse(MouseEvent) EventResult { return Ignored() }
 
 func (l *walkLeaf) SetClipboardWriter(write func(string)) { l.clipboard = write }
+
+func (l *walkLeaf) SetPrimaryWriter(write func(string)) { l.primary = write }
 
 func (l *walkLeaf) SetInvalidate(invalidate func()) { l.invalid = invalidate }
 
@@ -53,6 +56,16 @@ func TestWalksReachEveryContainerChild(t *testing.T) {
 		t.Fatalf("clipboard writer = %q, want the walk's writer", clipped)
 	}
 
+	var primary string
+	bindPrimaryTree(root, func(s string) { primary = s })
+	if leaf.primary == nil {
+		t.Fatal("primary walk did not reach the leaf below Split, Popup, Viewport and Box")
+	}
+	leaf.primary("selected")
+	if primary != "selected" {
+		t.Fatalf("primary writer = %q, want the walk's writer", primary)
+	}
+
 	invalidated := false
 	bindInvalidationTree(root, func() { invalidated = true })
 	if leaf.invalid == nil {
@@ -76,6 +89,7 @@ func TestWalksReachEveryContainerChild(t *testing.T) {
 
 func TestWalkSkipsNilRoot(t *testing.T) {
 	bindClipboardTree(nil, func(string) { t.Fatal("nil root must bind nothing") })
+	bindPrimaryTree(nil, func(string) { t.Fatal("nil root must bind nothing") })
 	bindInvalidationTree(nil, func() {})
 	bindTickerControlTree(nil, func() {})
 }

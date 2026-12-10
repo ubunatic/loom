@@ -331,6 +331,10 @@ func WriteHTMLRows(w io.Writer, rows []string, opts HTMLOptions) error
 func WriteOSC52(w io.Writer, text string) error
     WriteOSC52 writes an OSC 52 clipboard request containing text to w.
 
+func WriteOSC52Selection(w io.Writer, selection, text string) error
+    WriteOSC52Selection writes an OSC 52 request for selection ("c" for
+    clipboard, "p" for primary) containing text to w.
+
 func WriteRows(out io.Writer, rows []string) error
     WriteRows writes rows to out as plain, sequential, newline-terminated lines,
     at wherever the cursor already is -- like any ordinary command's output.
@@ -904,7 +908,10 @@ func (c *Canvas) Rows() int
 
 func (c *Canvas) Set(x, y int, cell Cell)
     Set places a single cell at (x, y). Out-of-bounds writes are silently
-    dropped.
+    dropped. Writing the lead cell of a wide grapheme automatically propagates
+    its Style to its Continuation cell(s); callers transforming cells across
+    a span (such as selection highlighting) should skip Continuation cells so
+    styles are not toggled twice.
 
 func (c *Canvas) SetCursorPosition(x, y int)
 
@@ -959,6 +966,12 @@ func ParseANSINew(s string) []Cell
 
 func ParseANSIOld(s string) []Cell
     ParseANSIOld is the legacy ANSI parser preserved for comparison and testing.
+
+type CellPos struct {
+	X int
+	Y int
+}
+    CellPos is a 0-based (X, Y) coordinate on a Canvas.
 
 type Center = AlignBox
     Center is a convenience type for an AlignBox configured to center its child.
@@ -1135,6 +1148,13 @@ type ChoiceStyle struct {
 
 func DefaultChoiceStyle() ChoiceStyle
     DefaultChoiceStyle returns styles derived from the specced default theme.
+
+type ClipboardAware interface {
+	SetClipboardWriter(func(string))
+}
+    ClipboardAware widgets accept a callback that writes text to the terminal's
+    clipboard (OSC 52 "c"). Pane binds this automatically for every matching
+    widget in the tree.
 
 type ClipboardBackend interface {
 	// Copy replaces the system clipboard with text.
@@ -3044,6 +3064,13 @@ func (p *Popup) Draw(c *Canvas, r Rect)
 func (p *Popup) ModalMouseTarget() (Widget, Rect)
     ModalMouseTarget captures mouse input exclusively while the popup is open.
 
+type PrimaryAware interface {
+	SetPrimaryWriter(func(string))
+}
+    PrimaryAware widgets accept a callback that writes text to the terminal's
+    primary selection (OSC 52 "p", middle-click paste). Pane binds this
+    automatically for every matching widget in the tree.
+
 type PrimaryMode int
     PrimaryMode selects what a RichTextEdit selection does for middle-click
     paste (issue 489). The zero value is PrimaryOff.
@@ -3764,6 +3791,51 @@ const (
 	ScreenFull                     // full terminal from row 1 on the primary screen
 	ScreenAlt                      // full terminal on the alternate screen
 )
+type ScreenSelection struct {
+	Active   bool
+	Dragging bool
+	Anchor   CellPos
+	End      CellPos
+
+	// Now provides the clock for multi-click detection; defaults to time.Now.
+	Now func() time.Time
+
+	// Has unexported fields.
+}
+    ScreenSelection tracks mouse drag, double-click word, and triple-click line
+    selections over a rendered Canvas.
+
+func (s *ScreenSelection) ApplyHighlight(canvas *Canvas)
+    ApplyHighlight inverts the style of every selected cell on canvas, snapping
+    boundaries to wide-glyph edges and skipping continuation cells so Canvas.Set
+    does not toggle wide graphemes twice.
+
+func (s *ScreenSelection) Clear()
+    Clear resets any active selection.
+
+func (s *ScreenSelection) Contains(x, y int) bool
+    Contains reports whether (x, y) is inside the active selection.
+
+func (s *ScreenSelection) ExtractText(canvas *Canvas) string
+    ExtractText reads the selected cells from canvas as plain text, trimming
+    trailing spaces on each line, snapping wide-glyph boundaries, and skipping
+    continuation cells.
+
+func (s *ScreenSelection) HandleDrag(pos CellPos)
+    HandleDrag updates the active drag endpoint.
+
+func (s *ScreenSelection) HandlePress(pos CellPos, canvas *Canvas)
+    HandlePress starts a drag or advances double-click (word) and triple-click
+    (line) selection. canvas may be nil when testing pure press/drag state
+    without word or line expansion.
+
+func (s *ScreenSelection) HandleRelease(pos CellPos, canvas *Canvas) SelectionRelease
+    HandleRelease finishes a drag or multi-click and extracts the selected text
+    from canvas if any.
+
+func (s *ScreenSelection) Ordered() (start, end CellPos, ok bool)
+    Ordered returns the normalized (start, end) bounds in reading order.
+
 type ScrollbarDefaults = specdefaults.ScrollbarDefaults
     ScrollbarDefaults defines scrollbar visibility and its one-cell glyphs.
 
@@ -3855,6 +3927,18 @@ type SearchBarStyle struct {
 
 func DefaultSearchBarStyle() SearchBarStyle
     DefaultSearchBarStyle returns styles derived from the specced default theme.
+
+type SelectionRelease struct {
+	// WasSingleClick is true when a single press/release did not drag, so
+	// callers can dispatch click actions (optionally delayed by
+	// SpeccedDefaults.Mouse.DoubleClickInterval so double-clicks do not fire
+	// single-click actions).
+	WasSingleClick bool
+	// SelectedText is the plain text extracted from the active selection, or
+	// empty when no text was selected.
+	SelectedText string
+}
+    SelectionRelease describes the outcome of ScreenSelection.HandleRelease.
 
 type SessionBarLabels = specdefaults.SessionBarLabels
     SessionBarLabels defines the text and glyphs shown in the Loom session bar.

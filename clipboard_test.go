@@ -21,6 +21,17 @@ func TestWriteOSC52ExactBytes(t *testing.T) {
 	}
 }
 
+func TestWriteOSC52SelectionPrimary(t *testing.T) {
+	var got bytes.Buffer
+	if err := loom.WriteOSC52Selection(&got, "p", "hi"); err != nil {
+		t.Fatal(err)
+	}
+	const want = "\x1b]52;p;aGk=\x07"
+	if got.String() != want {
+		t.Fatalf("OSC 52 p = %q, want %q", got.String(), want)
+	}
+}
+
 func TestTextInputCopySelectionAndWholeValue(t *testing.T) {
 	input := loom.NewTextInput("hello")
 	input.Keys = loom.NewKeyMap(map[string][]string{"copy": {"ctrl-y"}})

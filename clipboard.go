@@ -10,33 +10,49 @@ import (
 
 // WriteOSC52 writes an OSC 52 clipboard request containing text to w.
 func WriteOSC52(w io.Writer, text string) error {
-	return writeOSC52Selection(w, "c", text)
+	return WriteOSC52Selection(w, "c", text)
 }
 
-// writeOSC52Selection writes an OSC 52 request for selection c (clipboard) or
-// p (primary).
-func writeOSC52Selection(w io.Writer, selection, text string) error {
+// WriteOSC52Selection writes an OSC 52 request for selection ("c" for
+// clipboard, "p" for primary) containing text to w.
+func WriteOSC52Selection(w io.Writer, selection, text string) error {
 	encoded := base64.StdEncoding.EncodeToString([]byte(text))
 	_, err := io.WriteString(w, "\x1b]52;"+selection+";"+encoded+"\x07")
 	return err
 }
 
-// primarySink receives text for the primary selection (issue 489).
+// PrimaryAware widgets accept a callback that writes text to the terminal's
+// primary selection (OSC 52 "p", middle-click paste). Pane binds this
+// automatically for every matching widget in the tree.
+type PrimaryAware interface {
+	SetPrimaryWriter(func(string))
+}
+
+// primarySink is the unexported form of PrimaryAware, for widgets whose
+// exported method set is fixed by their API (issue 489).
 type primarySink interface{ setPrimaryWriter(func(string)) }
 
 // bindPrimaryTree gives every primary-aware widget under root the write
-// callback.
+// callback, reaching widgets through WidgetChildren.
 func bindPrimaryTree(root Widget, write func(string)) {
 	walkWidgetTree(root, func(w Widget) {
+		if aware, ok := w.(PrimaryAware); ok {
+			aware.SetPrimaryWriter(write)
+		}
 		if sink, ok := w.(primarySink); ok {
 			sink.setPrimaryWriter(write)
 		}
 	})
 }
 
-type clipboardAware interface{ SetClipboardWriter(func(string)) }
+// ClipboardAware widgets accept a callback that writes text to the terminal's
+// clipboard (OSC 52 "c"). Pane binds this automatically for every matching
+// widget in the tree.
+type ClipboardAware interface {
+	SetClipboardWriter(func(string))
+}
 
-// clipboardSink is the unexported form of clipboardAware, for widgets whose
+// clipboardSink is the unexported form of ClipboardAware, for widgets whose
 // exported method set is fixed by their API (TextEntry).
 type clipboardSink interface{ setClipboardWriter(func(string)) }
 
@@ -44,7 +60,7 @@ type clipboardSink interface{ setClipboardWriter(func(string)) }
 // callback, reaching widgets through WidgetChildren.
 func bindClipboardTree(root Widget, write func(string)) {
 	walkWidgetTree(root, func(w Widget) {
-		if aware, ok := w.(clipboardAware); ok {
+		if aware, ok := w.(ClipboardAware); ok {
 			aware.SetClipboardWriter(write)
 		}
 		if sink, ok := w.(clipboardSink); ok {

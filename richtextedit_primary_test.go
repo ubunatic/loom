@@ -215,7 +215,7 @@ func TestRichTextEditPrimaryWriteSkipsOversizedText(t *testing.T) {
 
 func TestWriteOSC52SelectionTargetsPrimary(t *testing.T) {
 	var b strings.Builder
-	if err := writeOSC52Selection(&b, "p", "hi"); err != nil || b.String() != "\x1b]52;p;aGk=\x07" {
-		t.Fatalf("writeOSC52Selection = %q, %v", b.String(), err)
+	if err := WriteOSC52Selection(&b, "p", "hi"); err != nil || b.String() != "\x1b]52;p;aGk=\x07" {
+		t.Fatalf("WriteOSC52Selection = %q, %v", b.String(), err)
 	}
 }

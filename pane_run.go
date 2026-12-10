@@ -115,7 +115,7 @@ func (p *Pane) run(ctx context.Context, root Widget, samples, frames <-chan time
 	})
 	bindPrimaryTree(root, func(text string) {
 		if p.tty != nil {
-			_ = writeOSC52Selection(recordingSink{p}, "p", text)
+			_ = WriteOSC52Selection(recordingSink{p}, "p", text)
 		}
 	})
 	p.tickerReset = make(chan struct{}, 1)

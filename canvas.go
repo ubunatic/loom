@@ -260,6 +260,10 @@ func (c *Canvas) PaintDecoration(x, y int, cell Cell) {
 }
 
 // Set places a single cell at (x, y). Out-of-bounds writes are silently dropped.
+// Writing the lead cell of a wide grapheme automatically propagates its Style
+// to its Continuation cell(s); callers transforming cells across a span (such
+// as selection highlighting) should skip Continuation cells so styles are not
+// toggled twice.
 func (c *Canvas) Set(x, y int, cell Cell) {
 	c.set(x, y, cell, true)
 }
