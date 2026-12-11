@@ -96,6 +96,8 @@
 | [studies/2026-11-07-issue-443-colorpicker-faint-subdued.md](studies/2026-11-07-issue-443-colorpicker-faint-subdued.md) | Issue 443: ColorPicker selectable faint text and feasible subdued background |
 | [studies/2026-11-11-tuios-research-and-jules-sweep-story.md](studies/2026-11-11-tuios-research-and-jules-sweep-story.md) | TUIOS research and the Jules sweep (2026-11-10/11) |
 | [studies/2026-11-19-two-agent-lean-sprint-487-asciicast-recorder.md](studies/2026-11-19-two-agent-lean-sprint-487-asciicast-recorder.md) | Lean Sprint 487: asciicast v3 session recorder |
+| [studies/2026-12-07-two-agent-lean-sprint-richtextedit-filepicker.md](studies/2026-12-07-two-agent-lean-sprint-richtextedit-filepicker.md) | Two-Agent Lean Sprint: Issues #509, #510, #511 |
+| [studies/2026-12-07-two-agent-lean-sprint-u2630-width-probe.md](studies/2026-12-07-two-agent-lean-sprint-u2630-width-probe.md) | Two-Agent Lean Sprint: Issue #512 |
 | [studies/issue-439-placeholder-keys.md](studies/issue-439-placeholder-keys.md) | Issue 439: placeholder acceptance keys |
 <!-- harnez:end docs-studies-index -->
 
