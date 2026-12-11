@@ -1,6 +1,6 @@
 # 513 — Session PTY tests poll the screen for text the exit clear can erase
 
-**Status**: In Progress — developer dev-513 on lean
+**Status**: Closed — Converted 10 session PTY tests to wait for EOF and assert on Raw(), so the exit clear can no longer erase checked text (e69f54a5). Host test-q1 and container-test green.
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
