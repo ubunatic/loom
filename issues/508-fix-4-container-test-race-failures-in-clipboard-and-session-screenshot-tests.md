@@ -1,6 +1,6 @@
 # 508 — Fix 4 container-test -race failures in clipboard and session screenshot tests
 
-**Status**: In Progress — developer dev-508 on lean
+**Status**: Closed — Fixed in b0909a4a: clipboard helper timeout scaled by ptytest.RaceFactor; screenshot test fails the save via a removed cwd (works as root) and asserts on the raw stream after EOF. Host make test-q1: only the sandbox tmux tests fail (/tmp/tmux-1000). container-test not run here (no podman). Follow-up flake: 513.
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
