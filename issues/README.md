@@ -88,5 +88,5 @@ upkeep.
 | 505 | [505-lint-audit-24-unused-symbols-reported-by-golangci-lint.md](505-lint-audit-24-unused-symbols-reported-by-golangci-lint.md) | lint: audit 24 unused symbols reported by golangci-lint | Open |
 | 506 | [506-session-testservesessioninteractiveshellclose-and-testsessiondetachprefixdandreattach-flake-under-full-suite-load.md](506-session-testservesessioninteractiveshellclose-and-testsessiondetachprefixdandreattach-flake-under-full-suite-load.md) | session: TestServeSessionInteractiveShellClose and TestSessionDetachPrefixDAndReattach flake under full-suite load | Open |
 | 507 | [507-epic-reconcile-spec-orphan-keys-and-unspecced-constants.md](507-epic-reconcile-spec-orphan-keys-and-unspecced-constants.md) | Epic: reconcile spec orphan keys and unspecced constants | Open |
-| 513 | [513-session-pty-tests-poll-the-screen-for-text-the-exit-clear-can-erase.md](513-session-pty-tests-poll-the-screen-for-text-the-exit-clear-can-erase.md) | Session PTY tests poll the screen for text the exit clear can erase | Open |
+| 513 | [513-session-pty-tests-poll-the-screen-for-text-the-exit-clear-can-erase.md](513-session-pty-tests-poll-the-screen-for-text-the-exit-clear-can-erase.md) | Session PTY tests poll the screen for text the exit clear can erase | In Progress — developer dev-513 on lean |
 <!-- harnez:end issues-active-index -->

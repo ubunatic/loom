@@ -1,6 +1,6 @@
 # 513 — Session PTY tests poll the screen for text the exit clear can erase
 
-**Status**: Open
+**Status**: In Progress — developer dev-513 on lean
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
