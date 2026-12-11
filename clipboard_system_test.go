@@ -15,9 +15,16 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"ubunatic.com/loom/internal/ptytest"
 )
 
 const clipboardStubEnv = "LOOM_CLIPBOARD_STUB"
+
+// clipboardHelperTimeout bounds the helper calls that must finish. The helper
+// is a re-run of this test binary, so under -race its startup takes longer than
+// a plain second; scale it with the same race factor as the PTY tests.
+const clipboardHelperTimeout = time.Second * ptytest.RaceFactor
 
 // clipboardStubPrefix re-runs this test binary as a fake helper. The helper's
 // own arguments follow the "--" separator and are read back with flag.Args.
@@ -150,7 +157,7 @@ func TestDetectClipboardWithoutHelperIsNil(t *testing.T) {
 }
 
 func TestSystemClipboardCopySendsArgvAndStdin(t *testing.T) {
-	backend, record := stubBackend(t, "record", "", time.Second, 1024)
+	backend, record := stubBackend(t, "record", "", clipboardHelperTimeout, 1024)
 	if err := backend.Copy("é\nline 2\n"); err != nil {
 		t.Fatalf("Copy: %v", err)
 	}
@@ -174,7 +181,7 @@ func TestSystemClipboardCopySendsArgvAndStdin(t *testing.T) {
 }
 
 func TestSystemClipboardPasteReadsSanitisedStdout(t *testing.T) {
-	backend, _ := stubBackend(t, "paste", "a\r\nb\x1b", time.Second, 1024)
+	backend, _ := stubBackend(t, "paste", "a\r\nb\x1b", clipboardHelperTimeout, 1024)
 	text, err := backend.Paste()
 	if err != nil {
 		t.Fatalf("Paste: %v", err)
@@ -192,18 +199,18 @@ func TestSystemClipboardPasteTimeout(t *testing.T) {
 }
 
 func TestSystemClipboardSizeCap(t *testing.T) {
-	backend, _ := stubBackend(t, "big", "1024", time.Second, 1024)
+	backend, _ := stubBackend(t, "big", "1024", clipboardHelperTimeout, 1024)
 	text, err := backend.Paste()
 	if err != nil || len(text) != 1024 {
 		t.Fatalf("Paste() at the cap = %d bytes, err %v; want 1024, nil", len(text), err)
 	}
 
-	backend, _ = stubBackend(t, "big", "1025", time.Second, 1024)
+	backend, _ = stubBackend(t, "big", "1025", clipboardHelperTimeout, 1024)
 	if _, err := backend.Paste(); !errors.Is(err, errClipboardTooLarge) {
 		t.Fatalf("Paste() over the cap error = %v, want errClipboardTooLarge", err)
 	}
 
-	backend, record := stubBackend(t, "record", "", time.Second, 4)
+	backend, record := stubBackend(t, "record", "", clipboardHelperTimeout, 4)
 	if err := backend.Copy("12345"); !errors.Is(err, errClipboardTooLarge) {
 		t.Fatalf("Copy() over the cap error = %v, want errClipboardTooLarge", err)
 	}

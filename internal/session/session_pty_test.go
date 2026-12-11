@@ -819,27 +819,40 @@ func TestSessionFailedScreenshotReportedOnStderr(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chdir(origDir) })
 
-	// Make directory read-only so screenshot creation fails
-	if err := os.Chmod(dir, 0o555); err != nil {
+	// The screenshot is written relative to the working directory. Run the
+	// session from a subdirectory and remove it once the session is up: creating
+	// a file in a removed directory fails with ENOENT for every uid. A 0o555 mode
+	// would not do, because root in a container bypasses it.
+	work := filepath.Join(dir, "gone")
+	if err := os.Mkdir(work, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	if err := os.Chdir(work); err != nil {
+		t.Fatal(err)
+	}
 
 	session := ptytest.Start(t, 80, 24, bin, "session", "--", "/bin/bash", "-c", "printf 'PROMPT\\n'; read -r line; exit 0")
 	session.WaitFor("PROMPT", time.Second*5)
+	if err := os.Remove(work); err != nil {
+		t.Fatal(err)
+	}
 
 	// Send ctrl-p (trigger screenshot which should fail)
 	session.SendRaw([]byte{16})
 
 	// Input is processed in order; the error is printed when the child exits.
 	session.Send("done\n")
-	session.WaitFor("Error saving screenshot:", time.Second*5)
-	_ = session.Wait(time.Second * 5)
+	// The session clears the screen as it exits, which can erase the message
+	// before a screen poll sees it. Wait for EOF and check the raw stream.
+	_ = session.Wait(5 * time.Second * ptytest.RaceFactor)
 
-	// The stderr output must report the failure
+	// The stderr output must report the failure and no save
 	output := string(session.Raw())
 	if !strings.Contains(output, "Error saving screenshot:") {
 		t.Fatalf("expected error reported on stderr, raw output: %q", output)
+	}
+	if strings.Contains(output, "Saved screenshot:") {
+		t.Fatalf("screenshot reported saved from a removed directory, raw output: %q", output)
 	}
 }
 
