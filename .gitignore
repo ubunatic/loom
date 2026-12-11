@@ -22,3 +22,6 @@ comments.txt
 
 # local agent scratch notes and test files
 /.harnez/scratch/
+
+# agent scratch files
+/.agents/scratch/

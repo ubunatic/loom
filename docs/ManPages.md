@@ -17,7 +17,7 @@ weight: 65
 
 ## 1. Problem: The `go install` Delivery Gap
 
-`go install` compiles and places only the executable binary into `$GOBIN` (or `~/go/bin`). It provides no mechanism to install auxiliary assets like roff man pages, shell completions, or systemd units.
+`go install` compiles and places only the executable binary into `$GOBIN` (or `~/go/bin`; prefer `~/.local/bin` via `install -m 0755`). It provides no mechanism to install auxiliary assets like roff man pages, shell completions, or systemd units.
 
 As a result:
 - Standalone roff files (e.g. `cmd.1`) checked into the repo frequently drift out of sync with code changes and flags.
@@ -181,8 +181,11 @@ Wire man page generation into standard development workflows:
 man: ⚙️ build  # generate roff man page
 	./$(BINARY) man > $(BINARY).1
 
-install: ⚙️ build  # install binary to GOBIN and install man page
-	go install .
+INSTALL_DIR ?= $(HOME)/.local/bin
+
+install: ⚙️ build  # install binary to INSTALL_DIR and install man page
+	install -d $(INSTALL_DIR)
+	install -m 0755 $(BINARY) $(INSTALL_DIR)/$(BINARY)
 	./$(BINARY) man --install
 
 clean: ⚙️

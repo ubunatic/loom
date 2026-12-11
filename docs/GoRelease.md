@@ -7,7 +7,7 @@ carries the rationale and worked examples: `harnez docs variant gorelease full`.
 
 ## 1. Prerequisites — in `$PATH`
 
-`git`, `goreleaser` (`go install github.com/goreleaser/goreleaser/v2@latest`, used even by
+`git`, `goreleaser` (`GOBIN=$HOME/.local/bin go install github.com/goreleaser/goreleaser/v2@latest`, used even by
 non-Go projects), `minisign`, `fj` (forgejo-cli, authenticated to Codeberg),
 `harnez` (`ubunatic.com/harnez`), plus `go` for Go projects and to `go install` the tools.
 

@@ -18,6 +18,7 @@ The `spec/` directory is **application code**, not runtime user configuration. T
 - **YAML for authoring**: YAML provides concise, comment-friendly, and human/LLM-readable specification definitions without syntax noise or string escaping friction. Plain JSON files are **not** promoted for authoring due to lack of comments and strict syntax friction.
 - **JSON Schema for validation**: Every YAML file must have a companion JSON Schema (`spec/schemas/*.schema.json`) for automated IDE validation, editor auto-completion, and CI/pre-commit verification.
 - **Embedded application code**: In compiled languages, embed the `spec/` directory directly into the binary (e.g. Go `//go:embed`, Rust `include_str!`). The spec is part of the application artifact, not external config.
+- **One embedded copy**: `//go:embed` reaches only the embedding package's directory and its subdirectories, and rejects `..`. Keep the loader in `spec/` or a parent package so it embeds the canonical YAML; a copied YAML file builds fine while silently keeping old values.
 - `spec/glossary.yaml` (`spec/schemas/glossary.schema.json`) — machine-readable ubiquitous-language glossary, canonical terms, and forbidden wording patterns
 
 ### Forge tokens
@@ -38,6 +39,23 @@ spec. `HARNEZ_EXEC_MAX_OUTPUT_BYTES` and `HARNEZ_EXEC_TRUNCATE` override it too,
 also as leading `VAR=val` prefixes on the command. Precedence is flag, then
 environment or prefix, then spec. A TTY stdout is left uncapped unless the cap is
 forced. Issue 771 records the decision.
+
+### Usage config dirs
+
+`spec/usage.yaml` defines `claude_config_dirs` (default `["~/.claude"]`,
+validated by `spec/schemas/usage.schema.json`). Set `usage.claude_config_dirs`
+in `~/.config/harnez/local.yaml` to override it; a non-empty override replaces
+the spec list, so list `~/.claude` first when keeping it (an empty list falls
+back to the spec default). Readers expand leading `~` and dedupe sessions by
+session ID in list order (first directory wins).
+
+### Usage API cache
+
+`spec/server.yaml` defines `usage_api.refresh_interval` (`30s`) and
+`usage_api.lookback` (`720h`), validated by `spec/schemas/server.schema.json`
+and loaded by `internal/server/spec.go`. The collector caches scanned Claude
+transcripts in memory for `refresh_interval` and scans with
+`since = now - lookback`.
 
 ### Project-local Harnez configuration
 Harnez repositories may also contain `.harnez/repo.yaml`, validated by
@@ -64,7 +82,7 @@ make:
 
 `init` writes the file on first initialization after detecting the repo's issue
 format, existing studies directory, copied language docs, quota section or
-`test-q1` target, existing `container-test` target, and existing Makefile. It validates
+quota-1 make target, existing `container-test` target, and existing Makefile. It validates
 later reads against the schema and leaves an existing file unchanged unless a setup
 flag records an override. `docs.copies` records optional detected or explicitly selected
 docs; later runs copy only recorded choices and print an `init --docs <name>` hint for

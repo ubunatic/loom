@@ -14,7 +14,7 @@ Rules only; normal engineering practice is assumed. Rationale and evidence: `har
 2. **Canary & Test-Driven Verification** — run the real tests before saying done. Tests of an external contract (scp/ssh operands, sandbox behaviour, clocks, real CLI or hook JSON) take expected values from the real tool or a recorded sample, never from the code under test; add a canary or container check where unit tests cannot run the tool.
 3. **Zero Zombie Guarantee** — track and stop every background process, timer and subagent before the session ends. Background jobs get `HTO=0`; then wait for the completion notification, no polling or `sleep` loops. Hung quota-1 tests: `harnez clean procs q1 --kill`.
 4. **Responsive Host Orchestrator** — a handoff is no licence to block the chat: start workers in the host background runner, report the handoff, and wait only when the user asks or the next step needs the result.
-5. **In-Repository Single Source of Truth** — tickets, decisions, retros and session notes live in git (`issues/`, `docs/studies/`, `docs/feedback/` when present, otherwise a ticket), not only in chat. Tickets carry the work; messages (`harnez agent send`) only point at them.
+5. **In-Repository Single Source of Truth** — tickets, decisions, retros and session notes live in git (`issues/`, `docs/studies/`, `docs/feedback/` when present, otherwise a ticket), not only in chat. Tickets carry the work; messages only point at them.
 6. **Context Discipline** — never whole-file-read `AGENTS.md` or other files already in the prompt; for files of 100 lines or more use `harnez read -L <range>` or `-n`. Global instruction files cite docs as plain text, never `@docs/...`: Claude Code inlines those into every session.
 7. **Media & Demo Verification Gate** — **always ask the user for explicit confirmation** of recorded output (reels, screenshots, terminal recordings) before publishing or embedding it.
 8. **Deployment Transparency (remote-deploying projects only)** — **Local State**, **Deployed Artifact State** and **Active Daemon State** are independent. A local build or test proves only the first; probe the live host for the other two.
@@ -27,7 +27,7 @@ Rules only; normal engineering practice is assumed. Rationale and evidence: `har
 
 - Decide low-risk, reversible choices yourself; record choice and reason under `## Decision` in the ticket and report where it is.
 - Limit plans and promises to this session; turn a lasting lesson into a check, a rule line or a ticket and name where it lives.
-- TUI layout work: a checked-in `.ansi` mockup under `docs/data/` is the visual spec (`TUIDesign.md`).
+- TUI layout work: a checked-in `.ansi` mockup under `docs/data/` is the visual spec.
 - Peer sessions: `/peer-assistant` handles explicit requests only; it is no always-on watcher.
 
 ## 2. The 5-Phase Sprint Loop (`/sprint`)
@@ -77,20 +77,20 @@ These are the shipped picks. User models.yaml overrides are listed by `harnez ag
 
 | Role | Trait | Meaning | Chain | Default |
 |---|---|---|---|---|
-| advisor | cheap | Low-cost work. | luna:low, haiku:low | yes |
-| advisor | lean | Efficient standard work. | terra:med, hydrogen:low |  |
-| advisor | smart | Difficult judgment. | opus:low, opus:med, sol:low |  |
-| developer | cheap | Low-cost work. | luna:med |  |
-| developer | fast | Fast work. | haiku:med |  |
+| advisor | cheap | Low-cost work. | luna:med, haiku:low, hydrogen:low | yes |
+| advisor | lean | Efficient standard work. | terra:low, luna:high, neon:low, haiku:high |  |
+| advisor | smart | Difficult judgment. | opus:high, neon:med, sol:med |  |
+| developer | cheap | Low-cost work. | luna:med, haiku:low, hydrogen:low |  |
+| developer | fast | Fast work. | haiku:low, luna:med, hydrogen:low |  |
 | developer | gui | Graphical interfaces. | lean, std |  |
-| developer | lean | Efficient standard work. | terra:low | yes |
-| developer | smart | Difficult judgment. | terra:high, sol:med, opus:med |  |
-| developer | std | Standard work. | terra:med, opus:low |  |
-| developer | tui | Terminal interfaces. | smart |  |
-| reviewer | best | Hardest judgment, highest cost. | sol:high, hydrogen:high, neon:high, opus:high, fable:high |  |
-| reviewer | cheap | Low-cost work. | haiku:high, luna:high |  |
-| reviewer | lean | Efficient standard work. | terra:med, hydrogen:low |  |
-| reviewer | smart | Difficult judgment. | sol:med, hydrogen:med, opus:med | yes |
+| developer | lean | Efficient standard work. | terra:low, luna:high, haiku:high, neon:low | yes |
+| developer | smart | Difficult judgment. | sol:med, opus:high, neon:med |  |
+| developer | std | Standard work. | sol:low, luna:high, haiku:xhigh, neon:low |  |
+| developer | tui | Terminal interfaces. | lean |  |
+| reviewer | best | Hardest judgment, highest cost. | sol:high, neon:high, fable:med |  |
+| reviewer | cheap | Low-cost work. | haiku:low, luna:med, hydrogen:low |  |
+| reviewer | lean | Efficient standard work. | terra:low, luna:high, neon:low, haiku:high |  |
+| reviewer | smart | Difficult judgment. | sol:med, neon:med, opus:high | yes |
 <!-- harnez:model-picks:end -->
 
 <!-- harnez:stop -->

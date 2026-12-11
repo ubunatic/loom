@@ -22,7 +22,7 @@ In-repo tracker in `issues/`, one file per ticket (`issues/NNN-kebab-case-title.
 
 ### 3.1 Allocation & Status CLI
 - `harnez find issues next [--json]` — Read-only next free number (`max(allocated)+1`; on forge-tracked repos, reports `forge-assigned` with zero API calls and JSON `"number":""`, `"forge_assigned":true`). Never ad hoc shell (`ls | grep`).
-- `harnez issues new ["Title"] [--json]` — Atomically reserve number + create placeholder with `O_CREATE|O_EXCL`. Write directly to printed path. Also skips numbers used by open PRs on the forge (warns if unreachable; `--offline` skips).
+- `harnez issues new ["Title"] [--json]` — Atomically reserve number + create placeholder with `O_CREATE|O_EXCL`. Write directly to printed path. Also skips numbers used by open PRs on the forge (warns if unreachable; `--offline` skips). `-F/--body-file` and `--label` are forge-only: a local `issues/` dir rejects them (use `--forge`). Local flow: create with the title, then write the body into the printed file.
 - `harnez issues lint --against origin/main` — Before publishing, fail on a number this checkout shares with a different file on `origin/main`. Pre-push runs it on tracker repos.
 - Cloud agents use `harnez issues new --remote "Title"`: authenticated `gh issue create` on the repo's `github` remote allocates permanent `GH<n>`, writes `issues/GH<n>-<slug>.md` with `# GH<n> — Title`, and links the GitHub body to that path. Missing/unauthenticated gh fails; no local fallback counter. Failures after creation identify the existing GitHub issue.
 - Setting `CLAUDE_CODE_REMOTE` (including empty) selects remote mode automatically. `new` prints the selected mode to stderr. GH IDs cannot be renumbered; local next-number allocation ignores them.
@@ -61,7 +61,8 @@ In-repo tracker in `issues/`, one file per ticket (`issues/NNN-kebab-case-title.
 ## 4. Issues Index & Archive Conventions
 
 - `issues/README.md` lists active tickets only (Open, In Progress, Blocked, Draft) and links to generated `issues/BACKLOG.md` and `issues/CLOSED.md`.
-- `harnez index` regenerates all three indexes; `harnez index --stage` also stages only indexes rewritten by that run. `harnez issues lint` checks completeness across them. Never hand-edit rows.
+- `harnez index` regenerates all three indexes; `harnez index --stage` also stages index files this run rewrote or that differ from the index (e.g. one post-merge regenerated). `harnez issues lint` checks completeness across them. Never hand-edit rows.
+- Studies index: inside a Git repo it lists the studies in Git's index (tracked or staged); `git add` a new study before `harnez index`. After a pull, a stale unstaged `docs/README.md` fails the next issue-only commit; run `harnez index --stage`, which never stages a hand edit.
 - `harnez find -d <repo> issues -a status:active` searches the active set. `harnez issues lint` and `harnez issues status` warn above the active cap configured in `spec/issues.yaml`.
 - **Backlog**: defer with `harnez issues backlog <n…> [reason]`, return with `promote <n…>`; `is:open` excludes Backlog, `status:unresolved` includes it.
 - **Duplicates**: `harnez issues new` refuses when `find issues similar` scores a match at or above 0.65 in any status; reopen/promote it, or pass `--force`.

@@ -56,6 +56,8 @@ mechanism alone → observe output → assert manually → then build
    regression check and the fastest way for the next person to understand
    the mechanism.
 
+**Go module canaries check for a workspace first.** Before a canary trusts a Go dependency or version result, run `test -f go.work || go env GOWORK` and record in its output whether a workspace was active; an ambient `go.work` can resolve a sibling module instead of the target's own `go.mod`.
+
 ---
 
 ## Forms a canary can take

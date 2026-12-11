@@ -61,13 +61,16 @@ apply: ⚙️ build  # apply config.yaml to the Claude Code config dir
 ## install (Go) — do local + try global
 
 ```makefile
-install: ⚙️ build  # install the binary to PREFIX/bin (default: /usr/local/bin)
-	go install .
+INSTALL_DIR ?= $(HOME)/.local/bin
+
+install: ⚙️ build  # install the binary to INSTALL_DIR (default: ~/.local/bin)
+	install -d $(INSTALL_DIR)
+	install -m 0755 $(BINARY) $(INSTALL_DIR)/$(BINARY)
 	@sudo install -m 0755 $(BINARY) $(PREFIX)/bin/$(BINARY) && \
 	  echo "✅ Installed for all users" || echo "⚠️ System install failed"
 ```
 
-`go install` -> `$(GOPATH)/bin` (user-local); `sudo install -m 0755` -> `$(PREFIX)/bin`
+`install -m 0755` -> `$(INSTALL_DIR)` (user-local, default `~/.local/bin`); `sudo install -m 0755` -> `$(PREFIX)/bin`
 (system-wide); `|| echo` degrades gracefully when sudo is unavailable.
 
 ## check

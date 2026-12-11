@@ -1,7 +1,7 @@
 <!-- harnez:variant=lite -->
 # Search Practice (Lite)
 
-- Use `harnez find code "query"` or `harnez find docs "query"` before broad shell searches; MCP uses `harnez_find`.
+- Use `harnez find code "query"` or `harnez find docs "query"` before broad shell searches.
 - `--via NAME` selects one finder; `-k N` limits results; `--json` and `--jsonl` return structured records (`path`, `line`, `title`, `snippet`, `score`, `kind`).
 - Read finder status diagnostics: results can be partial after timeout, backend errors, or missing indexes. neus indexes a root once when first needed; do not rerun a query to refresh it. `partial` means rg skipped unreadable paths; errors show the command, exit status and stderr.
 - Code-memory MCP: use it only if its tools are listed; `list_projects` and `index_status` for the current repo; `index_repository` only when indexing is authorized. Unindexed is not unavailable. If not exposed or unindexed, fall back to `harnez find`, then `rg`.

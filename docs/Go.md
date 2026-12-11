@@ -64,6 +64,7 @@ weight: 60
 - Avoid hard-coding application configuration, UI labels, controls, text, icons, or layout variables in Go code.
 - Define them in YAML specs under `spec/` (e.g. `spec/strings.yaml`, `spec/layout.yaml`, `spec/controls.yaml`) with `$schema` in `spec/schemas/`.
 - Embed `spec/` into the Go binary (`//go:embed`); it **IS** part of the code!
+- `//go:embed` reaches only the embedding package's directory and its subdirectories. Put the loader in `spec/` (or in a parent package of `spec/`) and never copy the YAML elsewhere: a stale copy still builds (see `@docs/Spec.md`).
 - Write compiler/unit test assertions to verify Go structs match specs.
 
 ## CLI & Releases
@@ -93,7 +94,7 @@ weight: 60
 - Never use `len(s)` as a visual column count: it measures bytes, not terminal cells.
 - Use `[]rune(s)` for character-count logic and `runewidth.StringWidth` for terminal width.
 - Strip ANSI escapes before measuring width; test rendered cell width, not rune count.
-- The existing `internal/usage` width assertions are the canonical pattern for TUI output.
+- Use rune-based counting and `runewidth.StringWidth` after stripping ANSI escapes; write width assertions against rendered output, not rune count.
 - Doc comments on all exported symbols.
 
 ## Output Discipline

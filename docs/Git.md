@@ -14,17 +14,20 @@ commonly stored in an `AGENTS.md` file at the repository root.
   `harnez init --repo-mode <mode> [--protected-main]`; the project's Repo Setup restates it):
   - `solo`: work local, on the repo's default branch (usually `main`, sometimes `master`);
     no local feature branches.
-  - `team` / `fork`: work on a local topic branch and open a PR. Ticket commits ride on the
-    current topic branch.
-    - `team`, AGit by default: on a forge with AGit (Forgejo, Gitea), tickets and small PRs reuse
-      one local branch and push no branch: `git push origin HEAD:refs/for/<default-branch>/<topic>`.
-      Topics, the PR lifecycle and the `harnez pr wait` merge signal are in `docs/AGit.md`
-      (`harnez init --docs agit`).
-    - Otherwise one branch per ticket or sprint (`issue/<n>-<slug>`, `sprint/<n>`), pushed: for
-      work others push to, long sprints that need rebasing, forks, and GitHub, which has no AGit.
-  - `protected_main` (team/fork only): do not commit to or push the default branch unless the
-    repository admin explicitly authorizes it in the current session, and never force-push.
-    The pre-push hook enforces this for raw `git push` (see "AGit pulls and push policy").
+  - `team` / `fork`: push to the default branch if possible; use AGit if the default branch is protected and the forge supports it; otherwise use branches and PRs. Push in this order; a refused push falls through to the next step:
+    1. Direct push to the default branch (`git push origin main`, fast-forward only, never force)
+       when `protected_main` is not set and the forge or hook accepts it.
+    2. AGit where the forge supports it (Forgejo, Gitea): `git push origin HEAD:refs/for/<default-branch>/<topic>`,
+       no branch. Topics, the PR lifecycle and the `harnez pr wait` merge signal are in `docs/AGit.md`
+       (`harnez init --docs agit`).
+    3. A topic branch, one per ticket or sprint (`issue/<n>-<slug>`, `sprint/<n>`), and a PR. Forks and
+       GitHub, which has no AGit, use this step.
+  - `git.push_route` (team only; key absent = `main-first`): `main-first` is the order above; `agit-only`
+    never pushes the default branch directly (AGit, then a topic branch and PR); `branch-only` uses topic
+    branches and PRs only. `git.agit_topic` sets the AGit topic; absent, it is the forge username.
+  - `protected_main` (team/fork only): when true, the default branch refuses direct pushes, so use
+    AGit or a branch. When false, direct pushes to the default branch are allowed. Never force-push.
+    The pre-push hook enforces the `true` case for raw `git push` (see "AGit pulls and push policy").
     `harnez issues` commits may use `--push-main` or matching-session `/disable repo-rules push-main` when authorized; otherwise they refuse and print the `git switch -c` command. Other auto-committing commands remain guarded. `harnez release` is the exception: the admin, or an agent asked to release,
     may run it there; it tries a direct push first and falls back to an AGit release PR when that push is refused (see "AGit pulls and push policy").
 - Commit proactively:
@@ -37,9 +40,11 @@ commonly stored in an `AGENTS.md` file at the repository root.
 - Do not push until the user confirms pushing. One confirmation covers the session:
   push later finished work without asking again, unless the user narrows or revokes consent.
 - Solo: "push" means `main` and tags to both dev remotes. Ask again only for force pushes,
-  new remote branches, or a remote that diverged. Team/fork: "push" means the topic branch.
-- Solo: do not create remote branches or PRs unless asked. Team/fork: pushing the topic
-  branch is the delivery; the PR is opened by the host or owner (`tea`/`gh` per forge).
+  new remote branches, or a remote that diverged. Team/fork: "push" means the push order above:
+  the default branch when allowed, else AGit, else a topic branch.
+- Solo: do not create remote branches or PRs unless asked. Team/fork: a direct push to the default
+  branch needs no PR; AGit opens its PR with the push; a topic branch is delivered by a PR the host
+  or owner opens (`tea`/`gh` per forge).
 
 ## Commit messages
 - Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#summary):
@@ -116,6 +121,23 @@ commonly stored in an `AGENTS.md` file at the repository root.
 - `uman push` uses the upstream by default. It pushes multiple remotes only when
   `push.default_remotes` lists them in `.uman.toml`; it does not sync tags or check all
   destinations before the first push. Do not assume an unconfigured `uman push` syncs both.
+
+### Push order with two dev remotes
+With `origin` (Codeberg, canonical) and `github` both configured, origin is always the first
+destination and GitHub follows it. GitHub `main` never gets a commit that origin does not have,
+so it cannot drift ahead; the rule below keeps it from drifting behind.
+1. Fetch both: `git fetch origin` and `git fetch github`. If `origin/main` or `github/main` is not
+   an ancestor of local `main`, stop and report the divergence. Never force either remote.
+2. Push origin by the Workflow order: a fast-forward push of `main`; if refused, AGit
+   (`HEAD:refs/for/main/<topic>`); if that is refused, a topic branch and a PR.
+3. Only when step 2 landed `main` directly on origin, push the same commit to GitHub:
+   `git push github main` (fast-forward only). If origin took AGit or a topic branch, leave
+   GitHub alone; it catches up in step 4.
+4. After a PR merges on origin, fast-forward GitHub to origin's `main` in the same session:
+   `git push github origin/main:main`.
+5. Verify: after fetching both, `git rev-parse --short origin/main github/main` prints one SHA.
+   A refused GitHub push is reported with the refusal text, then retried after a fetch; never
+   force it.
 
 ### Keeping GitHub `main` level, without CI or a mirror
 - Before a Jules session on `main`, harnez fast-forwards GitHub `main` to Codeberg's `main` with one
