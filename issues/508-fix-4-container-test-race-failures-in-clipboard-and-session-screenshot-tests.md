@@ -1,6 +1,6 @@
 # 508 — Fix 4 container-test -race failures in clipboard and session screenshot tests
 
-**Status**: Open
+**Status**: In Progress — developer dev-508 on lean
 **Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
