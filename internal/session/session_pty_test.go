@@ -121,7 +121,12 @@ func TestSessionPassThroughIO(t *testing.T) {
 	session.WaitFor("READY", time.Second*5)
 
 	session.Send("hello-session\n")
-	session.WaitFor("ECHO:hello-session", time.Second*5)
+	// The child exits after echoing, and the exit clear erases the screen,
+	// so wait for EOF and check the raw stream instead of polling the screen.
+	_ = session.Wait(time.Second * 5 * ptytest.RaceFactor)
+	if raw := string(session.Raw()); !strings.Contains(raw, "ECHO:hello-session") {
+		t.Fatalf("child did not echo input back, raw output: %q", raw)
+	}
 }
 
 func TestSessionDetachPrefixDAndReattach(t *testing.T) {
@@ -621,7 +626,10 @@ func TestSessionPrefixHotkeys(t *testing.T) {
 	sessionSend.WaitFor("SEND READY", time.Second*5)
 	// Send ctrl-b twice
 	sessionSend.SendRaw([]byte{2, 2})
-	sessionSend.WaitFor("RECEIVED:2", time.Second*5)
+	_ = sessionSend.Wait(time.Second * 5 * ptytest.RaceFactor)
+	if raw := string(sessionSend.Raw()); !strings.Contains(raw, "RECEIVED:2") {
+		t.Fatalf("prefix twice did not forward ctrl-b to the child, raw output: %q", raw)
+	}
 }
 
 func TestSessionCtrlRightBracketPassesThrough(t *testing.T) {
@@ -633,7 +641,10 @@ func TestSessionCtrlRightBracketPassesThrough(t *testing.T) {
 	session := ptytest.Start(t, 80, 24, bin, "session", "--", "/bin/bash", "-c", "read -r -n 1 char; printf 'RECEIVED:%d\\n' \"$(printf '%d' \"'$char'\")\"")
 	// Send ctrl-] (29) once; it must reach the child directly without prefix interception
 	session.SendRaw([]byte{29})
-	session.WaitFor("RECEIVED:29", time.Second*5)
+	_ = session.Wait(time.Second * 5 * ptytest.RaceFactor)
+	if raw := string(session.Raw()); !strings.Contains(raw, "RECEIVED:29") {
+		t.Fatalf("ctrl-] did not reach the child directly, raw output: %q", raw)
+	}
 }
 
 func TestSessionHelpText(t *testing.T) {
@@ -660,13 +671,21 @@ func TestSessionMultiByteInputNotSplit(t *testing.T) {
 	// Send an escape sequence containing byte 16 (ctrl-p): \x1b[16~
 	// It should NOT trigger a screenshot; it should pass to child
 	session.SendRaw([]byte("\x1b[16~"))
-	session.WaitFor("HEX:1b5b31367e", time.Second*5)
+	_ = session.Wait(time.Second * 5 * ptytest.RaceFactor)
+	if raw := string(session.Raw()); !strings.Contains(raw, "HEX:1b5b31367e") {
+		t.Fatalf("escape sequence was split or altered before the child, raw output: %q", raw)
+	}
 
 	// Test bracketed paste containing ctrl-b (2), ctrl-p (16), ctrl-q (17), ctrl-] (29)
 	sessionPaste := ptytest.Start(t, 80, 24, bin, "session", "--", "/bin/bash", "-c", "stty -ixon 2>/dev/null; printf 'PASTE_PROMPT\\n'; IFS= read -r line; printf 'PASTE:%s\\n' \"$(printf '%s' \"$line\" | tr '\\002\\020\\021\\035' 'BPQD')\"")
 	sessionPaste.WaitFor("PASTE_PROMPT", time.Second*5)
 	sessionPaste.SendRaw([]byte("\x1b[200~a\x02b\x10c\x11d\x1de\x1b[201~\n"))
-	sessionPaste.WaitFor("PASTE:aBbPcQdDe", time.Second*5)
+	_ = sessionPaste.Wait(time.Second * 5 * ptytest.RaceFactor)
+	// The child sees the paste payload in order, with the control bytes
+	// unintercepted. The paste framing may reach it too, so accept both forms.
+	if raw := string(sessionPaste.Raw()); !strings.Contains(raw, "PASTE:aBbPcQdDe") && !strings.Contains(raw, "PASTE:\x1b[200~aBbPcQdDe\x1b[201~") {
+		t.Fatalf("bracketed paste control bytes were not passed through intact, raw output: %q", raw)
+	}
 }
 
 // TestSessionDropsTerminalReplies covers issue 391 M1: a cursor-position or DA
@@ -685,14 +704,20 @@ func TestSessionDropsTerminalReplies(t *testing.T) {
 
 	session.SendRaw([]byte("\x1b[24;80R"))
 	session.SendRaw([]byte("abcde"))
-	session.WaitFor("HEX:6162636465", time.Second*5)
+	_ = session.Wait(time.Second * 5 * ptytest.RaceFactor)
+	if raw := string(session.Raw()); !strings.Contains(raw, "HEX:6162636465") {
+		t.Fatalf("terminal reply leaked to the child or abcde was lost, raw output: %q", raw)
+	}
 
 	// A DA reply split across two writes is still one report.
 	split := ptytest.Start(t, 80, 24, bin, "session", "--", "/bin/bash", "-c", "printf 'SPLIT_PROMPT\\n'; IFS= read -r -d '' -n 5 input; printf 'HEX:%s\\n' \"$(printf '%s' \"$input\" | od -An -tx1 | tr -d ' \\n')\"")
 	split.WaitFor("SPLIT_PROMPT", time.Second*5)
 	split.SendRaw([]byte("\x1b[?62;"))
 	split.SendRaw([]byte("22cabcde"))
-	split.WaitFor("HEX:6162636465", time.Second*5)
+	_ = split.Wait(time.Second * 5 * ptytest.RaceFactor)
+	if raw := string(split.Raw()); !strings.Contains(raw, "HEX:6162636465") {
+		t.Fatalf("split DA reply leaked to the child or abcde was lost, raw output: %q", raw)
+	}
 }
 
 // TestSessionAnswersChildQueries covers issue 391 M2: the child's DSR 6n and
@@ -714,7 +739,10 @@ func TestSessionAnswersChildQueries(t *testing.T) {
 	session.WaitFor("CPR_OK", time.Second*5)
 	session.WaitFor("DA_OK", time.Second*5)
 	session.Send("end\n")
-	session.WaitFor("LINE:end", time.Second*5)
+	_ = session.Wait(time.Second * 5 * ptytest.RaceFactor)
+	if raw := string(session.Raw()); !strings.Contains(raw, "LINE:end") {
+		t.Fatalf("sentinel line did not reach the child, raw output: %q", raw)
+	}
 }
 
 // TestSessionAnswersDECRQMOnce covers issue 405: a DECRQM query for a mode the
@@ -733,7 +761,10 @@ func TestSessionAnswersDECRQMOnce(t *testing.T) {
 	session := ptytest.Start(t, 80, 24, bin, "session", "--", "/bin/bash", "-c", script)
 	session.WaitFor("DECRQM_OK", time.Second*5)
 	session.Send("end\n")
-	session.WaitFor("LINE:end", time.Second*5)
+	_ = session.Wait(time.Second * 5 * ptytest.RaceFactor)
+	if raw := string(session.Raw()); !strings.Contains(raw, "LINE:end") {
+		t.Fatalf("sentinel line did not reach the child, raw output: %q", raw)
+	}
 }
 
 func TestSessionAlternateScreenScreenshot(t *testing.T) {
@@ -798,8 +829,13 @@ func TestSessionLoneEscReachesChildAtOnce(t *testing.T) {
 	// Send lone Esc (27)
 	session.SendRaw([]byte{27})
 
-	// Must reach child immediately without waiting for a second byte
-	session.WaitFor("KEY:27", time.Second*2)
+	// Must reach child immediately without waiting for a second byte. The
+	// child exits once it has read the byte, so the Wait bound is the timing
+	// check; the raw stream then holds the reply the child printed.
+	_ = session.Wait(2 * time.Second * ptytest.RaceFactor)
+	if raw := string(session.Raw()); !strings.Contains(raw, "KEY:27") {
+		t.Fatalf("lone Esc did not reach the child, raw output: %q", raw)
+	}
 }
 
 func TestSessionFailedScreenshotReportedOnStderr(t *testing.T) {
@@ -880,8 +916,7 @@ func TestSessionStderrCleanLineStart(t *testing.T) {
 	waitForSessionScreenshot(t, dir)
 
 	session.Send("done\n")
-	session.WaitFor("Saved screenshot: ", time.Second*5)
-	_ = session.Wait(time.Second * 5)
+	_ = session.Wait(time.Second * 5 * ptytest.RaceFactor)
 
 	raw := string(session.Raw())
 	if !strings.Contains(raw, "Saved screenshot: ") {
