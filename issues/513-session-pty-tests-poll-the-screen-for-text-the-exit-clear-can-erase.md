@@ -1,7 +1,7 @@
 # 513 — Session PTY tests poll the screen for text the exit clear can erase
 
 **Status**: Open
-**Priority**: P3 (Low)
+**Priority**: P2 (Medium)
 **Severity**: Minor
 **Category**: Bug
 **Related**: 508
@@ -13,7 +13,7 @@
 `WaitFor` text printed shortly before exit poll the rendered screen and can miss
 it under `-race`, then fail with a blank screen after the timeout.
 
-dev-508 saw `TestSessionPassThroughIO` and `TestSessionStderrCleanLineStart`
+`make container-test` (root, 2 CPUs, -race) fails both reliably after 508: 20 s timeout, blank screen. dev-508 also saw `TestSessionPassThroughIO` and `TestSessionStderrCleanLineStart`
 in `internal/session/session_pty_test.go` flake this way in one `go test -race
 ./internal/session` run (they passed in the run before).
 
