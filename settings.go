@@ -16,22 +16,24 @@ const (
 	KindString                    // editable text value
 	KindChoice                    // cycle through a fixed list of options
 	KindNumber                    // bounded numeric value
+	KindMap                       // ordered key-value map
 )
 
 // Setting is a single configurable option.
-// Set the fields used by Kind: Bool, Str, Options+Index, or Num+Min+Max+Step.
+// Set the fields used by Kind: Bool, Str, Options+Index, Num+Min+Max+Step, or Map.
 type Setting struct {
 	Label   string
 	Kind    SettingKind
-	Bool    *bool    // KindBool: pointer to the governed value
-	Str     *string  // KindString: pointer to the governed value
-	Options []string // KindChoice: available values
-	Index   *int     // KindChoice: pointer to the current index
-	Num     *float64 // KindNumber: pointer to the governed value
-	Min     float64  // KindNumber: inclusive lower bound
-	Max     float64  // KindNumber: inclusive upper bound
-	Step    float64  // KindNumber: step amount; zero defaults to 1
-	Format  string   // KindNumber: fmt format; empty defaults to %g
+	Bool    *bool              // KindBool: pointer to the governed value
+	Str     *string            // KindString: pointer to the governed value
+	Options []string           // KindChoice: available values
+	Index   *int               // KindChoice: pointer to the current index
+	Num     *float64           // KindNumber: pointer to the governed value
+	Min     float64            // KindNumber: inclusive lower bound
+	Max     float64            // KindNumber: inclusive upper bound
+	Step    float64            // KindNumber: step amount; zero defaults to 1
+	Format  string             // KindNumber: fmt format; empty defaults to %g
+	Map     *map[string]string // KindMap: pointer to the governed map
 }
 
 // value returns the human-readable current value for the setting.
@@ -65,6 +67,8 @@ func (s Setting) value() string {
 		}
 	case KindNumber:
 		return s.numberInput().String()
+	case KindMap:
+		return formatMapSummary(s.Map)
 	}
 	return ""
 }
@@ -119,6 +123,7 @@ type Settings struct {
 	editOrig    string     // value captured at edit start, restored on cancel
 	editor      *TextInput // active line editor while editing a KindString row
 	numberInput *NumberInput
+	mapEdit     *mapEditor // active inline sub-view while editing a KindMap row
 }
 
 // NewSettings creates a Settings widget.
@@ -156,6 +161,14 @@ func (s *Settings) selectedItem() int {
 // Draw renders each setting as a labeled row with its current value.
 // The selected row is bold; unselected rows are normal.
 func (s *Settings) Draw(c *Canvas, r Rect) {
+	if r.W <= 0 || r.H <= 0 {
+		return
+	}
+	if s.mapEdit != nil {
+		s.mapEdit.draw(c, r)
+		return
+	}
+	c.PaintSurface(r, Style{})
 	start := 0
 	if s.Prompt != "" {
 		c.Write(r.X, r.Y, s.Prompt, Style{Dim: true})
@@ -205,6 +218,12 @@ func (s *Settings) Draw(c *Canvas, r Rect) {
 // ConsumeKey navigates settings and edits values.
 func (s *Settings) ConsumeKey(e KeyEvent) (quit EventResult) {
 	bindings := SpeccedDefaults.Settings.Bindings
+	if s.mapEdit != nil {
+		if s.mapEdit.consumeKey(e) {
+			s.mapEdit = nil
+		}
+		return Handled()
+	}
 	if s.editing {
 		if s.handleEditKey(e) {
 			return Handled()
@@ -265,6 +284,8 @@ func (s *Settings) ConsumeKey(e KeyEvent) (quit EventResult) {
 			s.beginEdit()
 		} else if item.Kind == KindNumber {
 			s.beginNumberEdit()
+		} else if item.Kind == KindMap {
+			s.beginMapEdit()
 		} else {
 			item.activate()
 		}
@@ -326,6 +347,18 @@ func (s *Settings) beginNumberEdit() {
 	s.editing = true
 }
 
+func (s *Settings) beginMapEdit() {
+	index := s.selectedItem()
+	if index < 0 {
+		return
+	}
+	item := s.Items[index]
+	if item.Kind != KindMap || item.Map == nil {
+		return
+	}
+	s.mapEdit = newMapEditor(item.Label, item.Map)
+}
+
 // handleEditKey drives the line editor for the in-edit KindString value. Enter
 // commits the editor's value into Str, Esc cancels (restoring the captured
 // value); neither quits the widget. All other editing keys go to the editor.
@@ -379,8 +412,8 @@ func (s *Settings) endEdit() {
 	s.numberInput = nil
 }
 
-// Editing reports whether a KindString row is currently being edited.
-func (s *Settings) Editing() bool { return s.editing }
+// Editing reports whether a KindString, KindNumber, or KindMap row is currently being edited.
+func (s *Settings) Editing() bool { return s.editing || s.mapEdit != nil }
 
 // SetSearching enables or disables the inline search bar.
 func (s *Settings) SetSearching(searching bool) {
@@ -404,6 +437,7 @@ func (s *Settings) SetSel(index int) bool {
 func (s *Settings) SetEditing(editing bool) bool {
 	if !editing {
 		s.endEdit()
+		s.mapEdit = nil
 		return true
 	}
 	index := s.selectedItem()
@@ -413,12 +447,16 @@ func (s *Settings) SetEditing(editing bool) bool {
 	switch s.Items[index].Kind {
 	case KindString:
 		s.beginEdit()
+		return s.editing
 	case KindNumber:
 		s.beginNumberEdit()
+		return s.editing
+	case KindMap:
+		s.beginMapEdit()
+		return s.mapEdit != nil
 	default:
 		return false
 	}
-	return s.editing
 }
 
 // ConsumeMouse is a no-op for now.
@@ -429,6 +467,9 @@ func (s *Settings) Sel() int { return s.sel }
 
 // ContentHeight estimates the required height for this settings list.
 func (s *Settings) ContentHeight() int {
+	if s.mapEdit != nil {
+		return s.mapEdit.contentHeight()
+	}
 	h := len(s.filtered)
 	if s.numberInput != nil && s.numberInput.Error() != "" {
 		h++

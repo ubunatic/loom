@@ -89,4 +89,5 @@ upkeep.
 | 506 | [506-session-testservesessioninteractiveshellclose-and-testsessiondetachprefixdandreattach-flake-under-full-suite-load.md](506-session-testservesessioninteractiveshellclose-and-testsessiondetachprefixdandreattach-flake-under-full-suite-load.md) | session: TestServeSessionInteractiveShellClose and TestSessionDetachPrefixDAndReattach flake under full-suite load | Open |
 | 507 | [507-epic-reconcile-spec-orphan-keys-and-unspecced-constants.md](507-epic-reconcile-spec-orphan-keys-and-unspecced-constants.md) | Epic: reconcile spec orphan keys and unspecced constants | Open |
 | 514 | [514-split-session-pty-test-go-and-scale-remaining-pty-waits-by-racefactor.md](514-split-session-pty-test-go-and-scale-remaining-pty-waits-by-racefactor.md) | Split session_pty_test.go and scale remaining PTY waits by RaceFactor | Draft |
+| 515 | [515-settings-add-kindmap-interactive-kv-map-editor.md](515-settings-add-kindmap-interactive-kv-map-editor.md) | Settings: add KindMap interactive KV-map editor | Draft |
 <!-- harnez:end issues-active-index -->
